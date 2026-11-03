@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.output/
+.tanstack/
+*.tsbuildinfo
+*.log
+.DS_Store
+.vercel/
+.env
+.env.*
+!.env.example
+.idea/
+local.db
+local.db-*
