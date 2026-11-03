@@ -19,6 +19,7 @@ import { Chip } from "#/components/ui/Chip";
 import { EmptyState } from "#/components/ui/EmptyState";
 import { TextField } from "#/components/ui/TextField";
 import { METHOD_LIST, METHODS } from "#/data/methods";
+import { getSession } from "#/lib/auth";
 import type { BrewMethodId } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useToast } from "#/providers/ToastProvider";
@@ -34,6 +35,9 @@ import {
 } from "#/styles/tokens.stylex";
 
 export const Route = createFileRoute("/recipes/")({
+  beforeLoad: async () => {
+    await getSession();
+  },
   component: RecipesPage,
 });
 
