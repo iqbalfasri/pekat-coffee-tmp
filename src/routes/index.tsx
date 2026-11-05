@@ -35,7 +35,7 @@ import {
   formatWeight,
   waterFor,
 } from "#/lib/format";
-import type { BrewMethodId } from "#/lib/types";
+import type { BrewMethodId, Recipe } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useToast } from "#/providers/ToastProvider";
 import {
@@ -56,6 +56,18 @@ export const Route = createFileRoute("/")({
 });
 
 const PRESET_RATIOS = [14, 15, 16, 17, 18];
+
+const defaultRecipeFor = (
+  methodRecipes: Recipe[],
+  lastBrewRecipeId?: string,
+): Recipe | undefined => {
+  return (
+    methodRecipes.find((recipe) => recipe.id === lastBrewRecipeId) ??
+    methodRecipes.find((recipe) => recipe.favorite) ??
+    methodRecipes.find((recipe) => !recipe.isCustom) ??
+    methodRecipes[0]
+  );
+};
 
 const styles = stylex.create({
   quickCard: {
@@ -152,6 +164,18 @@ const styles = stylex.create({
     fontWeight: fontWeights.semibold,
     lineHeight: 1.1,
     textAlign: "center",
+  },
+  recipeRow: {
+    display: "flex",
+    gap: space.sm,
+    marginInline: `calc(${space.xl} * -1)`,
+    paddingInline: space.xl,
+    paddingBottom: space.xxs,
+    overflowX: "auto",
+    scrollbarWidth: "none",
+    "::-webkit-scrollbar": {
+      display: "none",
+    },
   },
   form: {
     display: "flex",
@@ -381,6 +405,7 @@ function HomePage() {
   const { hydrated, onboarded, settings, recipes, lastBrew, toggleFavorite } = useAppStore();
   const { showToast } = useToast();
   const [method, setMethod] = useState<BrewMethodId>("v60");
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
   const [dose, setDose] = useState(METHODS.v60.defaultCoffeeG);
   const [ratio, setRatio] = useState(METHODS.v60.defaultRatio);
   const [customOpen, setCustomOpen] = useState(false);
@@ -401,9 +426,10 @@ function HomePage() {
     setCustomRatio(preferred);
   }, [hydrated, settings.defaultRatio]);
 
-  const baseRecipe =
-    recipes.find((recipe) => recipe.method === method && !recipe.isCustom) ??
-    recipes.find((recipe) => recipe.method === method) ??
+  const methodRecipes = recipes.filter((recipe) => recipe.method === method);
+  const activeRecipe =
+    methodRecipes.find((recipe) => recipe.id === selectedRecipeId) ??
+    defaultRecipeFor(methodRecipes, lastBrew?.recipeId) ??
     recipeByMethod(method);
 
   const waterMl = waterFor(dose, ratio);
@@ -415,17 +441,27 @@ function HomePage() {
     .slice(0, 4);
 
   const selectMethod = (nextMethod: BrewMethodId) => {
-    const meta = METHODS[nextMethod];
+    const nextRecipes = recipes.filter((recipe) => recipe.method === nextMethod);
+    const pick = defaultRecipeFor(nextRecipes, lastBrew?.recipeId) ?? recipeByMethod(nextMethod);
     setMethod(nextMethod);
-    setDose(meta.defaultCoffeeG);
-    setRatio(meta.defaultRatio);
+    setSelectedRecipeId(null);
+    setDose(pick.coffeeG);
+    setRatio(pick.ratio);
+    setCustomRatio(pick.ratio);
+  };
+
+  const selectRecipe = (recipe: Recipe) => {
+    setSelectedRecipeId(recipe.id);
+    setDose(recipe.coffeeG);
+    setRatio(recipe.ratio);
+    setCustomRatio(recipe.ratio);
   };
 
   const startBrew = () => {
     primeAudio();
     void navigate({
       to: "/brew/$recipeId",
-      params: { recipeId: baseRecipe.id },
+      params: { recipeId: activeRecipe.id },
       search: { dose, ratio, autostart: 1 },
     });
   };
@@ -446,9 +482,7 @@ function HomePage() {
               <h2 id="quick-title" {...stylex.props(styles.quickTitle)}>
                 Seduh cepat
               </h2>
-              <p {...stylex.props(styles.quickSubtitle)}>
-                Hitung dosis dan air dalam sekali lihat.
-              </p>
+              <p {...stylex.props(styles.quickSubtitle)}>Pilih resep, lalu hitung dosis dan air.</p>
             </div>
             <span {...stylex.props(styles.sparkBadge)} aria-hidden="true">
               <Sparkle size={18} />
@@ -472,6 +506,22 @@ function HomePage() {
               );
             })}
           </div>
+
+          {methodRecipes.length > 0 ? (
+            <div {...stylex.props(styles.recipeRow)} role="group" aria-label="Pilih resep">
+              {methodRecipes.map((recipe) => (
+                <Chip
+                  key={recipe.id}
+                  size="sm"
+                  selected={recipe.id === activeRecipe.id}
+                  onClick={() => selectRecipe(recipe)}
+                  ariaLabel={`Resep ${recipe.name}${recipe.isCustom ? "" : " (bawaan)"}`}
+                >
+                  {recipe.isCustom ? recipe.name : `${recipe.name} · Dasar`}
+                </Chip>
+              ))}
+            </div>
+          ) : null}
 
           <div {...stylex.props(styles.form)}>
             <NumberField
@@ -540,7 +590,7 @@ function HomePage() {
               </Button>
               <span {...stylex.props(styles.ctaHint)}>
                 <Timer size={14} aria-hidden="true" />
-                Timer memandu {baseRecipe.steps.length} langkah
+                Resep: {activeRecipe.name} · {activeRecipe.steps.length} langkah
               </span>
             </div>
           </div>

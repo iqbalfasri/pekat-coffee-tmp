@@ -8,15 +8,18 @@ import {
   ScalesIcon as Scales,
   SlidersHorizontalIcon as SlidersHorizontal,
   ThermometerIcon as Thermometer,
+  TrashIcon as Trash,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { Outlet, createFileRoute, useMatchRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { StepTimeline } from "#/components/brew/StepTimeline";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { BackHeader } from "#/components/layout/TopBar";
+import { BottomSheet } from "#/components/ui/BottomSheet";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { Chip } from "#/components/ui/Chip";
@@ -167,15 +170,22 @@ const styles = stylex.create({
   actionHalf: {
     flex: 1,
   },
+  sheetBody: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
+  },
 });
 
 function RecipeDetailPage() {
   const { recipeId } = Route.useParams();
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
-  const { getRecipe, settings, toggleFavorite, duplicateRecipe } = useAppStore();
+  const { getRecipe, settings, toggleFavorite, duplicateRecipe, deleteRecipe } = useAppStore();
   const { showToast } = useToast();
   const recipe = getRecipe(recipeId);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const isEditing = matchRoute({
     to: "/recipes/$recipeId/edit",
     params: { recipeId },
@@ -225,6 +235,13 @@ function RecipeDetailPage() {
       to: "/recipes/$recipeId/edit",
       params: { recipeId: copy.id },
     });
+  };
+
+  const remove = () => {
+    setConfirmOpen(false);
+    deleteRecipe(recipe.id);
+    showToast("Resep dihapus. Riwayat seduhnya tetap tersimpan.");
+    void navigate({ to: "/recipes" });
   };
 
   return (
@@ -356,8 +373,49 @@ function RecipeDetailPage() {
               Edit resep
             </Button>
           </div>
+          <div {...stylex.props(styles.actionHalf)}>
+            <Button
+              fullWidth
+              variant="destructive"
+              size="sm"
+              leadingIcon={<Trash size={16} />}
+              onClick={() => setConfirmOpen(true)}
+            >
+              Hapus
+            </Button>
+          </div>
         </div>
       </div>
+
+      <BottomSheet
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="Hapus resep?"
+        description={`"${recipe.name}" akan dihapus dari koleksi. Riwayat seduh yang sudah tercatat tetap aman.`}
+        footer={
+          <div {...stylex.props(styles.actionRow)}>
+            <div {...stylex.props(styles.actionHalf)}>
+              <Button fullWidth variant="secondary" onClick={() => setConfirmOpen(false)}>
+                Batal
+              </Button>
+            </div>
+            <div {...stylex.props(styles.actionHalf)}>
+              <Button
+                fullWidth
+                variant="destructive"
+                leadingIcon={<Trash size={16} />}
+                onClick={remove}
+              >
+                Hapus
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <p {...stylex.props(styles.sheetBody)}>
+          {recipe.name} · {method.label} · {formatRatio(recipe.ratio)}
+        </p>
+      </BottomSheet>
     </AppShell>
   );
 }

@@ -47,6 +47,7 @@ interface AppStoreValue {
   deleteBrew: (id: string) => void;
   toggleFavorite: (recipeId: string) => void;
   saveRecipe: (recipe: Recipe) => void;
+  deleteRecipe: (recipeId: string) => void;
   duplicateRecipe: (recipeId: string) => Recipe | null;
   getRecipe: (recipeId: string) => Recipe | undefined;
   resetAllData: () => void;
@@ -214,6 +215,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [recipes],
   );
 
+  const deleteRecipe = useCallback((recipeId: string) => {
+    setRecipes((current) => current.filter((recipe) => recipe.id !== recipeId));
+  }, []);
+
   const getRecipe = useCallback(
     (recipeId: string) => recipes.find((recipe) => recipe.id === recipeId),
     [recipes],
@@ -240,6 +245,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       deleteBrew,
       toggleFavorite,
       saveRecipe,
+      deleteRecipe,
       duplicateRecipe,
       getRecipe,
       resetAllData,
@@ -256,6 +262,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       deleteBrew,
       toggleFavorite,
       saveRecipe,
+      deleteRecipe,
       duplicateRecipe,
       getRecipe,
       resetAllData,
