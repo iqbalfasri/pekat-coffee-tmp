@@ -54,3 +54,21 @@ export const METHODS: Record<BrewMethodId, MethodMeta> = {
 };
 
 export const METHOD_LIST = Object.values(METHODS);
+
+const FALLBACK_METHOD: MethodMeta = {
+  id: "custom",
+  label: "Metode kustom",
+  shortLabel: "Kustom",
+  defaultCoffeeG: 18,
+  defaultRatio: 15,
+  defaultTempC: 92,
+  defaultGrind: "Medium",
+  description: "",
+};
+
+export function resolveMethod(
+  methodMap: Record<BrewMethodId, MethodMeta>,
+  id: BrewMethodId,
+): MethodMeta {
+  return methodMap[id] ?? { ...FALLBACK_METHOD, id };
+}
