@@ -1,0 +1,5 @@
+#!/bin/sh
+grep -Eq '^(feat|fix|refactor|chore|docs|test|perf|build|ci)(\([a-z-]+\))?: .{1,72}$' "$1" || {
+  echo "Format: type(scope): ringkasan (maks 72 char)"
+  exit 1
+}
