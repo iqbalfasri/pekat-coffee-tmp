@@ -5,6 +5,7 @@ import { CaffeineReminderWatcher } from "#/components/system/CaffeineReminderWat
 import { DevStyleXInject } from "#/components/system/DevStyleXInject";
 import { themeInitScript } from "#/lib/theme";
 import { AppStoreProvider } from "#/providers/AppStoreProvider";
+import { AuthProvider } from "#/providers/AuthProvider";
 import { ToastProvider } from "#/providers/ToastProvider";
 
 import appCss from "../styles/global.css?url";
@@ -53,8 +54,10 @@ function RootDocument({ children }: { children: ReactNode }) {
       <body>
         <AppStoreProvider>
           <ToastProvider>
-            <CaffeineReminderWatcher />
-            {children}
+            <AuthProvider>
+              <CaffeineReminderWatcher />
+              {children}
+            </AuthProvider>
           </ToastProvider>
         </AppStoreProvider>
         <Scripts />

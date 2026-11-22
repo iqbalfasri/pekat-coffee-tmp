@@ -67,12 +67,23 @@ export function MethodIcon({ method, size = 24, strokeWidth = 1.7 }: MethodIconP
     );
   }
 
+  if (method === "cold-brew") {
+    return (
+      <svg {...common}>
+        <path d="M8 3h8" />
+        <path d="M9 3v4l-2 2v9.5A1.5 1.5 0 0 0 8.5 20h7a1.5 1.5 0 0 0 1.5-1.5V9l-2-2V3" />
+        <path d="M9 13h6" />
+        <path d="M11 17h2" />
+      </svg>
+    );
+  }
+
   return (
     <svg {...common}>
-      <path d="M8 3h8" />
-      <path d="M9 3v4l-2 2v9.5A1.5 1.5 0 0 0 8.5 20h7a1.5 1.5 0 0 0 1.5-1.5V9l-2-2V3" />
-      <path d="M9 13h6" />
-      <path d="M11 17h2" />
+      <path d="M5 8h12l-1.3 9.5a2 2 0 0 1-2 1.5H8.3a2 2 0 0 1-2-1.5L5 8Z" />
+      <path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H16.6" />
+      <path d="M9 5c0-1 .7-1.4.7-2.5" />
+      <path d="M12.5 5c0-1 .7-1.4.7-2.5" />
     </svg>
   );
 }

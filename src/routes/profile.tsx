@@ -7,24 +7,32 @@ import {
   ArrowCounterClockwiseIcon as ArrowCounterClockwise,
   DeviceMobileIcon as DeviceMobile,
   SunIcon as Sun,
+  TrashIcon as Trash,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Avatar } from "#/components/brand/Avatar";
+import { MethodIcon } from "#/components/brand/MethodIcon";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { PageHeader } from "#/components/layout/TopBar";
+import { AddMethodSheet } from "#/components/method/AddMethodSheet";
 import { BottomSheet } from "#/components/ui/BottomSheet";
 import { Button } from "#/components/ui/Button";
+import { Chip } from "#/components/ui/Chip";
 import { IconButton } from "#/components/ui/IconButton";
 import { SectionHeader } from "#/components/ui/SectionHeader";
 import { SegmentedControl } from "#/components/ui/SegmentedControl";
 import { Switch } from "#/components/ui/Switch";
+import { TextField } from "#/components/ui/TextField";
+import { createBeanFn, deleteBeanFn, listBeansFn } from "#/functions/bean.functions";
+import type { BeanRow } from "#/lib/contract/bean";
 import { formatRatio } from "#/lib/format";
-import type { ThemeMode, UnitPreference } from "#/lib/types";
+import type { MethodMeta, RoastLevel, ThemeMode, UnitPreference } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
+import { useAuth } from "#/providers/AuthProvider";
 import { useToast } from "#/providers/ToastProvider";
 import {
   colors,
@@ -47,6 +55,7 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: space.lg,
+    marginTop: space["3xl"],
     padding: space.xl,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -55,50 +64,9 @@ const styles = stylex.create({
     borderRadius: radius.xl,
     boxShadow: shadows.xs,
   },
-  profileTop: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.md,
-  },
-  profileCopy: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "2px",
-    minWidth: 0,
-  },
-  name: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.titleSm,
-    fontWeight: fontWeights.semibold,
-    lineHeight: lineHeights.heading,
-    color: colors.textPrimary,
-  },
-  role: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.bodySm,
-    color: colors.textMuted,
-  },
-  badge: {
-    display: "inline-flex",
-    alignSelf: "flex-start",
-    marginTop: "3px",
-    paddingBlock: "3px",
-    paddingInline: space.sm,
-    borderRadius: radius.full,
-    backgroundColor: colors.brandSoft,
-    color: colors.brand,
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.caption,
-    fontWeight: fontWeights.semibold,
-    letterSpacing: letterSpacings.label,
-  },
   stats: {
     display: "grid",
     gridTemplateColumns: "repeat(3, 1fr)",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-    paddingTop: space.lg,
   },
   stat: {
     display: "flex",
@@ -271,6 +239,37 @@ const styles = stylex.create({
     flexShrink: 0,
     color: colors.textMuted,
   },
+  accountRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.md,
+    paddingBlock: space.lg,
+  },
+  accountCopy: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "1px",
+    flex: 1,
+    minWidth: 0,
+  },
+  accountTitle: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.body,
+    fontWeight: fontWeights.semibold,
+    color: colors.textPrimary,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  accountDescription: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.label,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
   footer: {
     display: "flex",
     flexDirection: "column",
@@ -317,6 +316,45 @@ const styles = stylex.create({
   sheetAction: {
     flex: 1,
   },
+  formStack: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.lg,
+  },
+  fieldGroup: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.sm,
+  },
+  fieldLabel: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.label,
+    fontWeight: fontWeights.medium,
+    color: colors.textSecondary,
+  },
+  chipRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: space.sm,
+  },
+  methodEmpty: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.xs,
+    paddingBlock: space.lg,
+  },
+  methodEmptyTitle: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    fontWeight: fontWeights.semibold,
+    color: colors.textPrimary,
+  },
+  methodEmptyCopy: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.label,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
+  },
 });
 
 const THEME_OPTIONS = [
@@ -342,14 +380,124 @@ const UNIT_OPTIONS = [
   { value: "imperial" as const, label: "Imperial (oz)" },
 ];
 
+const ROAST_LEVELS: RoastLevel[] = ["Light", "Medium-Light", "Medium", "Medium-Dark", "Dark"];
+
 function ProfilePage() {
   const navigate = useNavigate();
-  const { brews, recipes, settings, updateSettings, resetAllData } = useAppStore();
+  const { brews, recipes, settings, customMethods, updateSettings, deleteMethod, resetAllData } =
+    useAppStore();
+  const { session, ready, openAuth, signOut } = useAuth();
   const { showToast } = useToast();
   const [resetOpen, setResetOpen] = useState(false);
+  const [addMethodOpen, setAddMethodOpen] = useState(false);
+  const [methodToDelete, setMethodToDelete] = useState<MethodMeta | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [beans, setBeans] = useState<BeanRow[]>([]);
+  const [addBeanOpen, setAddBeanOpen] = useState(false);
+  const [beanName, setBeanName] = useState("");
+  const [beanOrigin, setBeanOrigin] = useState("");
+  const [beanRoast, setBeanRoast] = useState<RoastLevel>("Medium");
+  const [savingBean, setSavingBean] = useState(false);
+  const autoOpened = useRef(false);
+
+  // Buka sheet auth satu kali bila sesi sudah dicek dan belum masuk.
+  useEffect(() => {
+    if (!ready || autoOpened.current || session) return;
+    autoOpened.current = true;
+    openAuth();
+  }, [ready, session, openAuth]);
+
+  useEffect(() => {
+    if (!session) return;
+
+    let cancelled = false;
+    listBeansFn()
+      .then((rows) => {
+        if (!cancelled) setBeans(rows);
+        return;
+      })
+      .catch((error: unknown) => {
+        console.error("Gagal memuat bean:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const saveBean = async () => {
+    if (!beanName.trim()) {
+      showToast("Nama bean wajib diisi.", { variant: "warning" });
+      return;
+    }
+
+    setSavingBean(true);
+    try {
+      const created = await createBeanFn({
+        data: {
+          name: beanName.trim(),
+          origin: beanOrigin.trim() || null,
+          roast: beanRoast,
+        },
+      });
+
+      setBeans((current) => [created, ...current]);
+      setBeanName("");
+      setBeanOrigin("");
+      setBeanRoast("Medium");
+      setAddBeanOpen(false);
+      showToast("Bean tersimpan.");
+    } catch (error) {
+      console.error("Gagal menyimpan bean:", error);
+      showToast("Gagal menyimpan bean.", { variant: "danger" });
+    } finally {
+      setSavingBean(false);
+    }
+  };
+
+  const removeBean = async (id: string) => {
+    try {
+      await deleteBeanFn({ data: { id } });
+      setBeans((current) => current.filter((item) => item.id !== id));
+      showToast("Bean dihapus.");
+    } catch (error) {
+      console.error("Gagal menghapus bean:", error);
+      showToast("Gagal menghapus bean.", { variant: "danger" });
+    }
+  };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      showToast("Kamu sudah keluar dari akun.");
+    } catch {
+      showToast("Gagal keluar. Coba lagi.", { variant: "warning" });
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const favoriteCount = recipes.filter((recipe) => recipe.favorite).length;
   const reminder = settings.caffeineReminder;
+
+  const requestDeleteMethod = (method: MethodMeta) => {
+    const usedBy = recipes.filter((recipe) => recipe.method === method.id).length;
+    if (usedBy > 0) {
+      showToast(`Metode ini dipakai ${usedBy} resep. Ubah atau hapus resepnya dulu.`, {
+        variant: "warning",
+      });
+      return;
+    }
+    setMethodToDelete(method);
+  };
+
+  const confirmDeleteMethod = () => {
+    if (!methodToDelete) return;
+    deleteMethod(methodToDelete.id);
+    showToast(`Metode ${methodToDelete.label} dihapus.`);
+    setMethodToDelete(null);
+  };
 
   const setTheme = (theme: ThemeMode) => {
     updateSettings({ theme });
@@ -377,15 +525,44 @@ function ProfilePage() {
         eyebrow="Pengaturan Pekat Coffee"
       />
       <Screen noTop>
-        <section {...stylex.props(styles.profileCard)}>
-          <div {...stylex.props(styles.profileTop)}>
-            <Avatar name="Raka Pratama" size="lg" />
-            <div {...stylex.props(styles.profileCopy)}>
-              <span {...stylex.props(styles.name)}>Raka Pratama</span>
-              <span {...stylex.props(styles.role)}>Barista rumahan · Jakarta</span>
-              <span {...stylex.props(styles.badge)}>Data lokal</span>
-            </div>
+        <section>
+          <SectionHeader title="Akun" subtitle="Masuk dengan kode verifikasi email." />
+          <div {...stylex.props(styles.card)}>
+            {session ? (
+              <div {...stylex.props(styles.accountRow)}>
+                <Avatar name={session.user.name || session.user.email} />
+                <div {...stylex.props(styles.accountCopy)}>
+                  <span {...stylex.props(styles.accountTitle)}>
+                    {session.user.name || session.user.email}
+                  </span>
+                  <span {...stylex.props(styles.accountDescription)}>{session.user.email}</span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={signingOut}
+                  onClick={() => void handleSignOut()}
+                >
+                  Keluar
+                </Button>
+              </div>
+            ) : (
+              <div {...stylex.props(styles.accountRow)}>
+                <div {...stylex.props(styles.accountCopy)}>
+                  <span {...stylex.props(styles.accountTitle)}>Belum masuk</span>
+                  <span {...stylex.props(styles.accountDescription)}>
+                    Masuk dengan kode verifikasi email.
+                  </span>
+                </div>
+                <Button size="sm" onClick={openAuth}>
+                  Masuk
+                </Button>
+              </div>
+            )}
           </div>
+        </section>
+
+        <section {...stylex.props(styles.profileCard)}>
           <div {...stylex.props(styles.stats)}>
             <div {...stylex.props(styles.stat)}>
               <span {...stylex.props(styles.statValue)}>{brews.length}</span>
@@ -399,6 +576,138 @@ function ProfilePage() {
               <span {...stylex.props(styles.statValue)}>{favoriteCount}</span>
               <span {...stylex.props(styles.statLabel)}>Favorit</span>
             </div>
+          </div>
+        </section>
+
+        <section {...stylex.props(styles.section)}>
+          <SectionHeader
+            title="Metode seduh"
+            subtitle="Tambahkan alat atau metode yang kamu pakai."
+          />
+          <div {...stylex.props(styles.card)}>
+            {customMethods.length === 0 ? (
+              <div {...stylex.props(styles.methodEmpty)}>
+                <span {...stylex.props(styles.methodEmptyTitle)}>Belum ada metode kustom</span>
+                <span {...stylex.props(styles.methodEmptyCopy)}>
+                  Tambahkan Chemex, Kalita, Vietnam Phin, atau alat lain yang kamu pakai.
+                </span>
+              </div>
+            ) : (
+              customMethods.map((method, index) => (
+                <div key={method.id}>
+                  {index > 0 ? <div {...stylex.props(styles.divider)} /> : null}
+                  <div {...stylex.props(styles.accountRow)}>
+                    <span {...stylex.props(styles.actionIcon)} aria-hidden="true">
+                      <MethodIcon method={method.id} size={19} />
+                    </span>
+                    <div {...stylex.props(styles.accountCopy)}>
+                      <span {...stylex.props(styles.accountTitle)}>{method.label}</span>
+                      <span {...stylex.props(styles.accountDescription)}>
+                        {method.description ||
+                          `${method.defaultCoffeeG} g · ${formatRatio(method.defaultRatio)} · ${method.defaultTempC}°C`}
+                      </span>
+                    </div>
+                    <IconButton
+                      size="sm"
+                      label={`Hapus metode ${method.label}`}
+                      variant="ghost"
+                      icon={<Trash size={17} />}
+                      onClick={() => requestDeleteMethod(method)}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+            <div {...stylex.props(styles.divider)} />
+            <button
+              type="button"
+              onClick={() => setAddMethodOpen(true)}
+              {...stylex.props(styles.actionRow)}
+            >
+              <span {...stylex.props(styles.actionIcon)}>
+                <Plus size={19} />
+              </span>
+              <span {...stylex.props(styles.actionCopy)}>
+                <span {...stylex.props(styles.actionTitle)}>Tambah metode</span>
+                <span {...stylex.props(styles.actionDescription)}>
+                  Atur dosis, rasio, suhu, dan gilingan default.
+                </span>
+              </span>
+              <CaretRight size={17} {...stylex.props(styles.actionChevron)} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+
+        <section {...stylex.props(styles.section)}>
+          <SectionHeader title="Bean kopi" subtitle="Simpan biji kopi untuk dipakai di resep." />
+          <div {...stylex.props(styles.card)}>
+            {!session ? (
+              <div {...stylex.props(styles.accountRow)}>
+                <div {...stylex.props(styles.accountCopy)}>
+                  <span {...stylex.props(styles.accountTitle)}>Masuk untuk kelola bean</span>
+                  <span {...stylex.props(styles.accountDescription)}>
+                    Bean hanya bisa ditambahkan saat kamu sudah masuk.
+                  </span>
+                </div>
+                <Button size="sm" onClick={openAuth}>
+                  Masuk
+                </Button>
+              </div>
+            ) : (
+              <>
+                {beans.length === 0 ? (
+                  <div {...stylex.props(styles.methodEmpty)}>
+                    <span {...stylex.props(styles.methodEmptyTitle)}>Belum ada bean</span>
+                    <span {...stylex.props(styles.methodEmptyCopy)}>
+                      Tambahkan bean agar bisa dipilih saat membuat resep.
+                    </span>
+                  </div>
+                ) : (
+                  beans.map((item, index) => (
+                    <div key={item.id}>
+                      {index > 0 ? <div {...stylex.props(styles.divider)} /> : null}
+                      <div {...stylex.props(styles.accountRow)}>
+                        <div {...stylex.props(styles.accountCopy)}>
+                          <span {...stylex.props(styles.accountTitle)}>{item.name}</span>
+                          <span {...stylex.props(styles.accountDescription)}>
+                            {[item.origin, item.roast].filter(Boolean).join(" · ") ||
+                              "Tanpa detail"}
+                          </span>
+                        </div>
+                        <IconButton
+                          size="sm"
+                          label={`Hapus bean ${item.name}`}
+                          variant="ghost"
+                          icon={<Trash size={17} />}
+                          onClick={() => void removeBean(item.id)}
+                        />
+                      </div>
+                    </div>
+                  ))
+                )}
+                <div {...stylex.props(styles.divider)} />
+                <button
+                  type="button"
+                  onClick={() => setAddBeanOpen(true)}
+                  {...stylex.props(styles.actionRow)}
+                >
+                  <span {...stylex.props(styles.actionIcon)}>
+                    <Plus size={19} />
+                  </span>
+                  <span {...stylex.props(styles.actionCopy)}>
+                    <span {...stylex.props(styles.actionTitle)}>Tambah bean</span>
+                    <span {...stylex.props(styles.actionDescription)}>
+                      Nama, asal, dan tingkat sangrai (opsional).
+                    </span>
+                  </span>
+                  <CaretRight
+                    size={17}
+                    {...stylex.props(styles.actionChevron)}
+                    aria-hidden="true"
+                  />
+                </button>
+              </>
+            )}
           </div>
         </section>
 
@@ -505,7 +814,7 @@ function ProfilePage() {
         </section>
 
         <section {...stylex.props(styles.section)}>
-          <SectionHeader title="Data & aplikasi" subtitle="Semua data disimpan di perangkat ini." />
+          <SectionHeader title="Data & aplikasi" subtitle="Kelola data akun dan preferensi sesi." />
           <div {...stylex.props(styles.card)}>
             <button
               type="button"
@@ -552,6 +861,87 @@ function ProfilePage() {
           </span>
         </footer>
       </Screen>
+
+      <AddMethodSheet open={addMethodOpen} onClose={() => setAddMethodOpen(false)} />
+
+      <BottomSheet
+        open={addBeanOpen}
+        onClose={() => setAddBeanOpen(false)}
+        title="Tambah bean"
+        description="Simpan bean untuk dipakai di resep."
+        footer={
+          <div {...stylex.props(styles.sheetActions)}>
+            <div {...stylex.props(styles.sheetAction)}>
+              <Button fullWidth variant="secondary" onClick={() => setAddBeanOpen(false)}>
+                Batal
+              </Button>
+            </div>
+            <div {...stylex.props(styles.sheetAction)}>
+              <Button fullWidth loading={savingBean} onClick={() => void saveBean()}>
+                Simpan
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div {...stylex.props(styles.formStack)}>
+          <TextField
+            label="Nama bean"
+            placeholder="Contoh: Gayo Wine Process"
+            value={beanName}
+            onChange={(event) => setBeanName(event.target.value)}
+          />
+          <TextField
+            label="Asal (opsional)"
+            placeholder="Contoh: Aceh"
+            value={beanOrigin}
+            onChange={(event) => setBeanOrigin(event.target.value)}
+          />
+          <div {...stylex.props(styles.fieldGroup)}>
+            <span {...stylex.props(styles.fieldLabel)}>Tingkat sangrai</span>
+            <div {...stylex.props(styles.chipRow)}>
+              {ROAST_LEVELS.map((level) => (
+                <Chip
+                  key={level}
+                  size="sm"
+                  selected={beanRoast === level}
+                  onClick={() => setBeanRoast(level)}
+                >
+                  {level}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={Boolean(methodToDelete)}
+        onClose={() => setMethodToDelete(null)}
+        title="Hapus metode?"
+        description="Metode akan hilang dari pilihan."
+        footer={
+          <div {...stylex.props(styles.sheetActions)}>
+            <div {...stylex.props(styles.sheetAction)}>
+              <Button fullWidth variant="secondary" onClick={() => setMethodToDelete(null)}>
+                Batal
+              </Button>
+            </div>
+            <div {...stylex.props(styles.sheetAction)}>
+              <Button fullWidth variant="destructive" onClick={confirmDeleteMethod}>
+                Hapus metode
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div {...stylex.props(styles.resetSummary)}>
+          <span {...stylex.props(styles.resetTitle)}>{methodToDelete?.label}</span>
+          <span {...stylex.props(styles.resetBody)}>
+            Metode ini tidak dipakai resep mana pun. Kamu bisa menambahkannya lagi kapan saja.
+          </span>
+        </div>
+      </BottomSheet>
 
       <BottomSheet
         open={resetOpen}

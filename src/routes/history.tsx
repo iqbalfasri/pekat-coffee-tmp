@@ -7,7 +7,7 @@ import {
   ThermometerIcon as Thermometer,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
@@ -20,8 +20,10 @@ import { Chip } from "#/components/ui/Chip";
 import { EmptyState } from "#/components/ui/EmptyState";
 import { RatingStars } from "#/components/ui/RatingStars";
 import { SegmentedControl } from "#/components/ui/SegmentedControl";
-import { METHODS } from "#/data/methods";
+import { resolveMethod } from "#/data/methods";
+import { listBrewsFn } from "#/functions/brew.functions";
 import { grindComparison } from "#/lib/brew";
+import type { BrewRow } from "#/lib/contract/brew";
 import { primeAudio } from "#/lib/feedback";
 import {
   formatBrewDate,
@@ -35,6 +37,7 @@ import {
 } from "#/lib/format";
 import type { BrewLog, BrewMethodId } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
+import { useAuth } from "#/providers/AuthProvider";
 import {
   colors,
   duration,
@@ -49,8 +52,32 @@ import {
 } from "#/styles/tokens.stylex";
 
 export const Route = createFileRoute("/history")({
+  loader: async () => await listBrewsFn(),
   component: HistoryPage,
 });
+
+function toBrewLog(row: BrewRow): BrewLog {
+  return {
+    id: row.id,
+    recipeId: row.recipeId,
+    recipeName: row.recipeName,
+    recipe: row.recipeSnapshot,
+    method: row.method,
+    bean: row.bean,
+    coffeeG: row.coffeeG,
+    waterMl: row.waterMl,
+    ratio: row.ratio,
+    tempC: row.tempC,
+    grindRecipe: row.grindRecipe,
+    grindActual: row.grindActual,
+    timeRecipeSec: row.timeRecipeSec,
+    timeActualSec: row.timeActualSec,
+    brewedAt: row.brewedAt instanceof Date ? row.brewedAt.toISOString() : String(row.brewedAt),
+    rating: row.rating,
+    tasting: row.tasting,
+    notes: row.notes,
+  };
+}
 
 type Period = "day" | "week" | "month";
 
@@ -338,7 +365,7 @@ const styles = stylex.create({
     paddingInline: "7px",
     borderRadius: radius.full,
     fontFamily: fonts.ui,
-    fontSize: "10px",
+    fontSize: fontSizes.caption,
     fontWeight: fontWeights.semibold,
   },
   deltaBrand: {
@@ -405,7 +432,11 @@ const styles = stylex.create({
 });
 
 function HistoryPage() {
-  const { brews, settings } = useAppStore();
+  const rows = Route.useLoaderData();
+  const brews = useMemo(() => rows.map(toBrewLog), [rows]);
+  const { settings, methods, methodMap } = useAppStore();
+  const { session } = useAuth();
+  const router = useRouter();
   const [period, setPeriod] = useState<Period>("week");
   const [method, setMethod] = useState<BrewMethodId | "all">("all");
   const [selected, setSelected] = useState<BrewLog | null>(null);
@@ -434,15 +465,13 @@ function HistoryPage() {
     return Array.from(map.values());
   }, [filtered]);
 
-  const averageRating =
-    brews.length > 0 ? brews.reduce((total, brew) => total + brew.rating, 0) / brews.length : 0;
   const favoriteMethod = useMemo(() => {
-    if (brews.length === 0) return "—";
+    if (filtered.length === 0) return "—";
     const counts = new Map<BrewMethodId, number>();
-    for (const brew of brews) {
+    for (const brew of filtered) {
       counts.set(brew.method, (counts.get(brew.method) ?? 0) + 1);
     }
-    let best: BrewMethodId = brews[0].method;
+    let best: BrewMethodId = filtered[0].method;
     let bestCount = 0;
     for (const [id, count] of counts) {
       if (count > bestCount) {
@@ -450,8 +479,13 @@ function HistoryPage() {
         bestCount = count;
       }
     }
-    return METHODS[best].shortLabel;
-  }, [brews]);
+    return resolveMethod(methodMap, best).shortLabel;
+  }, [filtered, methodMap]);
+
+  const averageRating =
+    filtered.length > 0
+      ? filtered.reduce((total, brew) => total + brew.rating, 0) / filtered.length
+      : 0;
 
   return (
     <AppShell nav>
@@ -463,7 +497,7 @@ function HistoryPage() {
       <Screen noTop>
         <div {...stylex.props(styles.summary)}>
           <div {...stylex.props(styles.summaryItem)}>
-            <span {...stylex.props(styles.summaryValue)}>{brews.length}</span>
+            <span {...stylex.props(styles.summaryValue)}>{filtered.length}</span>
             <span {...stylex.props(styles.summaryLabel)}>Seduhan</span>
           </div>
           <div {...stylex.props(styles.summaryItem, styles.summaryItemBorder)}>
@@ -494,7 +528,7 @@ function HistoryPage() {
             <Chip selected={method === "all"} onClick={() => setMethod("all")}>
               Semua
             </Chip>
-            {Object.values(METHODS).map((item) => (
+            {methods.map((item) => (
               <Chip
                 key={item.id}
                 selected={method === item.id}
@@ -541,8 +575,8 @@ function HistoryPage() {
                       </span>
                       <span {...stylex.props(styles.itemBottom)}>
                         <span {...stylex.props(styles.itemMeta)}>
-                          {METHODS[brew.method].shortLabel} · {formatRatio(brew.ratio)} ·{" "}
-                          {formatVolume(brew.waterMl, settings.unit)}
+                          {resolveMethod(methodMap, brew.method).shortLabel} ·{" "}
+                          {formatRatio(brew.ratio)} · {formatVolume(brew.waterMl, settings.unit)}
                         </span>
                         <RatingStars value={brew.rating} readOnly size="sm" />
                       </span>
@@ -560,8 +594,22 @@ function HistoryPage() {
         ) : (
           <EmptyState
             icon={<CalendarX size={28} />}
-            title="Belum ada seduhan"
-            description="Belum ada catatan pada periode dan metode ini. Coba filter lain atau mulai seduhan baru."
+            title={session ? "Belum ada seduhan" : "Masuk untuk lihat riwayat"}
+            description={
+              session
+                ? "Belum ada catatan pada periode dan metode ini. Coba filter lain atau mulai seduhan baru."
+                : "Riwayat seduhan tersimpan di akunmu. Masuk untuk melihat catatan seduhan."
+            }
+            action={
+              session ? undefined : (
+                <Button
+                  variant="secondary"
+                  onClick={() => void router.navigate({ to: "/profile" })}
+                >
+                  Masuk
+                </Button>
+              )
+            }
           />
         )}
       </Screen>
@@ -573,7 +621,7 @@ function HistoryPage() {
 
 function BrewDetailSheet({ brew, onClose }: { brew: BrewLog | null; onClose: () => void }) {
   const navigate = useNavigate();
-  const { settings } = useAppStore();
+  const { settings, methodMap } = useAppStore();
 
   if (!brew) {
     return (
@@ -585,7 +633,7 @@ function BrewDetailSheet({ brew, onClose }: { brew: BrewLog | null; onClose: () 
 
   const comparison = grindComparison(brew.grindActual, brew.grindRecipe);
   const timeDelta = brew.timeActualSec - brew.timeRecipeSec;
-  const method = METHODS[brew.method];
+  const method = resolveMethod(methodMap, brew.method);
 
   const timeTone =
     Math.abs(timeDelta) <= 5

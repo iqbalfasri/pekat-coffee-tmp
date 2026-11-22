@@ -1,15 +1,14 @@
 import {
+  ArrowCounterClockwiseIcon as Repeat,
   CaretRightIcon as CaretRight,
   DropIcon as Drop,
   PlayIcon as Play,
-  SparkleIcon as Sparkle,
-  TimerIcon as Timer,
+  PlusIcon as Plus,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import { Avatar } from "#/components/brand/Avatar";
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
@@ -22,8 +21,7 @@ import { NumberField } from "#/components/ui/NumberField";
 import { RatingStars } from "#/components/ui/RatingStars";
 import { SectionHeader } from "#/components/ui/SectionHeader";
 import { Slider } from "#/components/ui/Slider";
-import { METHOD_LIST, METHODS } from "#/data/methods";
-import { recipeByMethod } from "#/data/recipes";
+import { METHODS, resolveMethod } from "#/data/methods";
 import { primeAudio } from "#/lib/feedback";
 import {
   formatDateGroup,
@@ -71,6 +69,9 @@ const defaultRecipeFor = (
 
 const styles = stylex.create({
   quickCard: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.lg,
     padding: space.xl,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -80,13 +81,6 @@ const styles = stylex.create({
     boxShadow: shadows.sm,
   },
   quickTop: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: space.md,
-    marginBottom: space.lg,
-  },
-  quickTitleRow: {
     display: "flex",
     flexDirection: "column",
     gap: "3px",
@@ -104,16 +98,6 @@ const styles = stylex.create({
     fontSize: fontSizes.bodySm,
     lineHeight: lineHeights.body,
     color: colors.textMuted,
-  },
-  sparkBadge: {
-    display: "grid",
-    placeItems: "center",
-    width: "36px",
-    height: "36px",
-    flexShrink: 0,
-    borderRadius: radius.full,
-    backgroundColor: colors.accentSoft,
-    color: colors.textPrimary,
   },
   methodRow: {
     display: "flex",
@@ -177,34 +161,68 @@ const styles = stylex.create({
       display: "none",
     },
   },
-  form: {
+  quickSummary: {
     display: "flex",
-    flexDirection: "column",
-    gap: space.lg,
-    marginTop: space.lg,
+    alignItems: "center",
+    gap: space.md,
+    padding: space.md,
+    width: "100%",
+    textAlign: "start",
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    transitionProperty: "border-color, transform",
+    transitionDuration: duration.fast,
+    ":hover": {
+      borderColor: colors.borderStrong,
+    },
+    ":active": {
+      transform: "scale(0.99)",
+    },
+  },
+  quickSummaryIcon: {
+    display: "grid",
+    placeItems: "center",
+    width: "44px",
+    height: "44px",
+    flexShrink: 0,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandSoft,
+    color: colors.brand,
+  },
+  quickSummaryCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickSummaryName: {
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.body,
+    fontWeight: fontWeights.semibold,
+    lineHeight: lineHeights.heading,
+    color: colors.textPrimary,
+  },
+  quickSummaryMeta: {
+    display: "block",
+    marginTop: "2px",
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.label,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
+  },
+  quickSummaryChevron: {
+    flexShrink: 0,
+    color: colors.textMuted,
   },
   ratioBlock: {
     display: "flex",
     flexDirection: "column",
     gap: space.sm,
-  },
-  ratioHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.md,
-  },
-  fieldLabel: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.label,
-    fontWeight: fontWeights.medium,
-    color: colors.textSecondary,
-  },
-  ratioHint: {
-    fontFamily: fonts.display,
-    fontSize: fontSizes.label,
-    fontWeight: fontWeights.medium,
-    color: colors.textMuted,
   },
   chipRow: {
     display: "flex",
@@ -276,14 +294,59 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: space.sm,
   },
-  ctaHint: {
+  quickEmpty: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceMuted,
+  },
+  quickEmptyIcon: {
+    display: "grid",
+    placeItems: "center",
+    width: "46px",
+    height: "46px",
+    borderRadius: radius.md,
+    backgroundColor: colors.brandSoft,
+    color: colors.brand,
+  },
+  quickEmptyTitle: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.body,
+    fontWeight: fontWeights.semibold,
+    lineHeight: lineHeights.heading,
+    color: colors.textPrimary,
+    textAlign: "center",
+  },
+  quickEmptyCopy: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
+    textAlign: "center",
+  },
+  repeatRow: {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     gap: "6px",
+    minHeight: "44px",
+    maxWidth: "100%",
     fontFamily: fonts.ui,
     fontSize: fontSizes.label,
-    color: colors.textMuted,
+    color: colors.textSecondary,
+    transitionProperty: "color",
+    transitionDuration: duration.fast,
+    ":hover": {
+      color: colors.brand,
+    },
+  },
+  repeatLabel: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
   section: {
     marginTop: space["3xl"],
@@ -368,48 +431,36 @@ const styles = stylex.create({
       display: "none",
     },
   },
-  sheetValue: {
+  sheetForm: {
     display: "flex",
     flexDirection: "column",
-    alignItems: "center",
-    gap: space.xs,
-    paddingBlock: space.xl,
-    marginBottom: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
+    gap: space.lg,
+    paddingTop: space.md,
   },
-  sheetRatio: {
-    fontFamily: fonts.display,
-    fontSize: fontSizes.displaySm,
-    fontWeight: fontWeights.bold,
-    lineHeight: lineHeights.none,
-    letterSpacing: letterSpacings.display,
-    color: colors.textPrimary,
-    fontVariantNumeric: "tabular-nums",
+  sheetEmpty: {
+    paddingTop: space.md,
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
   },
-  sheetCaption: {
+  ratioCaption: {
     fontFamily: fonts.ui,
     fontSize: fontSizes.bodySm,
     color: colors.textMuted,
-  },
-  quickSheetChips: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: space.sm,
-    marginTop: space.lg,
   },
 });
 
 function HomePage() {
   const navigate = useNavigate();
-  const { hydrated, onboarded, settings, recipes, lastBrew, toggleFavorite } = useAppStore();
+  const { hydrated, onboarded, settings, recipes, lastBrew, methods, methodMap, toggleFavorite } =
+    useAppStore();
   const { showToast } = useToast();
   const [method, setMethod] = useState<BrewMethodId>("v60");
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
   const [dose, setDose] = useState(METHODS.v60.defaultCoffeeG);
   const [ratio, setRatio] = useState(METHODS.v60.defaultRatio);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [customRatio, setCustomRatio] = useState(METHODS.v60.defaultRatio);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const appliedDefaultRatio = useRef(false);
 
   useEffect(() => {
@@ -423,18 +474,16 @@ function HomePage() {
     appliedDefaultRatio.current = true;
     const preferred = Math.min(20, Math.max(8, settings.defaultRatio));
     setRatio(preferred);
-    setCustomRatio(preferred);
   }, [hydrated, settings.defaultRatio]);
 
   const methodRecipes = recipes.filter((recipe) => recipe.method === method);
+  const methodMeta = resolveMethod(methodMap, method);
   const activeRecipe =
     methodRecipes.find((recipe) => recipe.id === selectedRecipeId) ??
-    defaultRecipeFor(methodRecipes, lastBrew?.recipeId) ??
-    recipeByMethod(method);
+    defaultRecipeFor(methodRecipes, lastBrew?.recipeId);
 
   const waterMl = waterFor(dose, ratio);
   const water = formatVolumeParts(waterMl, settings.unit);
-  const isPreset = PRESET_RATIOS.includes(ratio);
   const recommendations = recipes
     .filter((recipe) => recipe.id !== lastBrew?.recipeId)
     .sort((a, b) => Number(b.favorite) - Number(a.favorite))
@@ -442,27 +491,37 @@ function HomePage() {
 
   const selectMethod = (nextMethod: BrewMethodId) => {
     const nextRecipes = recipes.filter((recipe) => recipe.method === nextMethod);
-    const pick = defaultRecipeFor(nextRecipes, lastBrew?.recipeId) ?? recipeByMethod(nextMethod);
+    const pick = defaultRecipeFor(nextRecipes, lastBrew?.recipeId);
+    const meta = resolveMethod(methodMap, nextMethod);
     setMethod(nextMethod);
     setSelectedRecipeId(null);
-    setDose(pick.coffeeG);
-    setRatio(pick.ratio);
-    setCustomRatio(pick.ratio);
+    setDose(pick?.coffeeG ?? meta.defaultCoffeeG);
+    setRatio(pick?.ratio ?? meta.defaultRatio);
   };
 
   const selectRecipe = (recipe: Recipe) => {
     setSelectedRecipeId(recipe.id);
     setDose(recipe.coffeeG);
     setRatio(recipe.ratio);
-    setCustomRatio(recipe.ratio);
   };
 
   const startBrew = () => {
+    if (!activeRecipe) return;
     primeAudio();
     void navigate({
       to: "/brew/$recipeId",
       params: { recipeId: activeRecipe.id },
       search: { dose, ratio, autostart: 1 },
+    });
+  };
+
+  const repeatLastBrew = () => {
+    if (!lastBrew) return;
+    primeAudio();
+    void navigate({
+      to: "/brew/$recipeId",
+      params: { recipeId: lastBrew.recipeId },
+      search: { dose: lastBrew.coffeeG, ratio: lastBrew.ratio, autostart: 1 },
     });
   };
 
@@ -472,128 +531,117 @@ function HomePage() {
         eyebrow={formatHomeDate()}
         title="Selamat menyeduh"
         subtitle="Siapkan rasio, ikuti timer, catat rasanya."
-        action={<Avatar name="Raka Pratama" />}
       />
 
       <Screen noTop>
         <section {...stylex.props(styles.quickCard)} aria-labelledby="quick-title">
           <div {...stylex.props(styles.quickTop)}>
-            <div {...stylex.props(styles.quickTitleRow)}>
-              <h2 id="quick-title" {...stylex.props(styles.quickTitle)}>
-                Seduh cepat
-              </h2>
-              <p {...stylex.props(styles.quickSubtitle)}>Pilih resep, lalu hitung dosis dan air.</p>
-            </div>
-            <span {...stylex.props(styles.sparkBadge)} aria-hidden="true">
-              <Sparkle size={18} />
-            </span>
+            <h2 id="quick-title" {...stylex.props(styles.quickTitle)}>
+              Seduh cepat
+            </h2>
+            <p {...stylex.props(styles.quickSubtitle)}>
+              Ketuk baris di bawah untuk mengganti metode, resep, dosis, atau rasio.
+            </p>
           </div>
 
-          <div {...stylex.props(styles.methodRow)} role="group" aria-label="Pilih metode">
-            {METHOD_LIST.map((item) => {
-              const active = method === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => selectMethod(item.id)}
-                  {...stylex.props(styles.method, active && styles.methodActive)}
-                >
-                  <MethodIcon method={item.id} size={23} />
-                  <span {...stylex.props(styles.methodLabel)}>{item.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {methodRecipes.length > 0 ? (
-            <div {...stylex.props(styles.recipeRow)} role="group" aria-label="Pilih resep">
-              {methodRecipes.map((recipe) => (
-                <Chip
-                  key={recipe.id}
-                  size="sm"
-                  selected={recipe.id === activeRecipe.id}
-                  onClick={() => selectRecipe(recipe)}
-                  ariaLabel={`Resep ${recipe.name}${recipe.isCustom ? "" : " (bawaan)"}`}
-                >
-                  {recipe.isCustom ? recipe.name : `${recipe.name} · Dasar`}
-                </Chip>
-              ))}
-            </div>
-          ) : null}
-
-          <div {...stylex.props(styles.form)}>
-            <NumberField
-              label="Dosis kopi"
-              value={dose}
-              onChange={setDose}
-              min={5}
-              max={100}
-              step={1}
-              suffix="g"
-              hint="5–100 g"
-              ariaLabel="Dosis kopi dalam gram"
-            />
-
-            <div {...stylex.props(styles.ratioBlock)}>
-              <div {...stylex.props(styles.ratioHeader)}>
-                <span {...stylex.props(styles.fieldLabel)}>Rasio</span>
-                <span {...stylex.props(styles.ratioHint)}>
-                  {formatWeight(dose, settings.unit)} : {formatVolume(waterMl, settings.unit)}
-                </span>
-              </div>
-              <div {...stylex.props(styles.chipRow)}>
-                {PRESET_RATIOS.map((preset) => (
-                  <Chip key={preset} selected={ratio === preset} onClick={() => setRatio(preset)}>
-                    {formatRatio(preset)}
-                  </Chip>
-                ))}
-                <Chip
-                  selected={!isPreset}
-                  icon={<Sparkle size={14} />}
-                  onClick={() => {
-                    setCustomRatio(ratio);
-                    setCustomOpen(true);
-                  }}
-                >
-                  {isPreset ? "Custom" : formatRatio(ratio)}
-                </Chip>
-              </div>
-            </div>
-
-            <div {...stylex.props(styles.output)}>
-              <div {...stylex.props(styles.outputTop)}>
-                <span {...stylex.props(styles.outputLabel)}>Total air</span>
-                <span {...stylex.props(styles.outputIcon)} aria-hidden="true">
-                  <Drop size={17} />
-                </span>
-              </div>
-              <div {...stylex.props(styles.outputValueRow)}>
-                <span {...stylex.props(styles.outputValue)}>{water.value}</span>
-                <span {...stylex.props(styles.outputUnit)}>{water.unit}</span>
-              </div>
-              <span {...stylex.props(styles.outputEquation)}>
-                {formatWeight(dose, settings.unit)} × {formatRatio(ratio)} ·{" "}
-                {formatVolume(waterMl, settings.unit)} air
-              </span>
-            </div>
-
-            <div {...stylex.props(styles.ctaBlock)}>
-              <Button
-                fullWidth
-                size="lg"
-                leadingIcon={<Play size={18} weight="fill" />}
-                onClick={startBrew}
+          {activeRecipe ? (
+            <>
+              <button
+                type="button"
+                {...stylex.props(styles.quickSummary)}
+                onClick={() => setSheetOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={sheetOpen}
               >
-                Mulai Seduh
-              </Button>
-              <span {...stylex.props(styles.ctaHint)}>
-                <Timer size={14} aria-hidden="true" />
-                Resep: {activeRecipe.name} · {activeRecipe.steps.length} langkah
+                <span {...stylex.props(styles.quickSummaryIcon)} aria-hidden="true">
+                  <MethodIcon method={activeRecipe.method} size={22} />
+                </span>
+                <span {...stylex.props(styles.quickSummaryCopy)}>
+                  <span {...stylex.props(styles.quickSummaryName)}>{activeRecipe.name}</span>
+                  <span {...stylex.props(styles.quickSummaryMeta)}>
+                    {formatWeight(dose, settings.unit)} · {formatRatio(ratio)}
+                  </span>
+                </span>
+                <CaretRight
+                  size={17}
+                  {...stylex.props(styles.quickSummaryChevron)}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div {...stylex.props(styles.output)}>
+                <div {...stylex.props(styles.outputTop)}>
+                  <span {...stylex.props(styles.outputLabel)}>Total air</span>
+                  <span {...stylex.props(styles.outputIcon)} aria-hidden="true">
+                    <Drop size={17} />
+                  </span>
+                </div>
+                <div {...stylex.props(styles.outputValueRow)}>
+                  <span {...stylex.props(styles.outputValue)}>{water.value}</span>
+                  <span {...stylex.props(styles.outputUnit)}>{water.unit}</span>
+                </div>
+                <span {...stylex.props(styles.outputEquation)}>
+                  {formatWeight(dose, settings.unit)} × {formatRatio(ratio)} ·{" "}
+                  {formatVolume(waterMl, settings.unit)} air
+                </span>
+              </div>
+
+              <div {...stylex.props(styles.ctaBlock)}>
+                <Button
+                  fullWidth
+                  size="lg"
+                  leadingIcon={<Play size={18} weight="fill" />}
+                  onClick={startBrew}
+                >
+                  Mulai Seduh
+                </Button>
+                {lastBrew ? (
+                  <button
+                    type="button"
+                    {...stylex.props(styles.repeatRow)}
+                    onClick={repeatLastBrew}
+                  >
+                    <Repeat size={14} aria-hidden="true" />
+                    <span {...stylex.props(styles.repeatLabel)}>
+                      Ulangi terakhir: {lastBrew.recipeName} ·{" "}
+                      {formatWeight(lastBrew.coffeeG, settings.unit)} ·{" "}
+                      {formatRatio(lastBrew.ratio)}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <div {...stylex.props(styles.quickEmpty)}>
+              <span {...stylex.props(styles.quickEmptyIcon)} aria-hidden="true">
+                <MethodIcon method={method} size={22} />
               </span>
+              <span {...stylex.props(styles.quickEmptyTitle)}>
+                Belum ada resep {methodMeta.shortLabel}
+              </span>
+              <p {...stylex.props(styles.quickEmptyCopy)}>
+                Buat resep pertama untuk metode ini, atau pilih metode lain yang sudah punya resep.
+              </p>
+              <div {...stylex.props(styles.ctaBlock)}>
+                <Button
+                  fullWidth
+                  leadingIcon={<Plus size={18} weight="bold" />}
+                  onClick={() => void navigate({ to: "/recipes/new" })}
+                >
+                  Buat resep
+                </Button>
+                <button
+                  type="button"
+                  {...stylex.props(styles.repeatRow)}
+                  onClick={() => setSheetOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={sheetOpen}
+                >
+                  Pilih metode lain
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </section>
 
         {lastBrew ? (
@@ -650,49 +698,100 @@ function HomePage() {
       </Screen>
 
       <BottomSheet
-        open={customOpen}
-        onClose={() => setCustomOpen(false)}
-        title="Atur rasio"
-        description="Rasio menentukan total air dari dosis kopi."
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title="Atur seduhan"
+        description="Metode, resep, dosis, dan rasio sebelum mulai."
         footer={
-          <Button
-            fullWidth
-            onClick={() => {
-              setRatio(customRatio);
-              setCustomOpen(false);
-            }}
-          >
-            Gunakan {formatRatio(customRatio)}
-          </Button>
+          activeRecipe ? (
+            <Button
+              fullWidth
+              size="lg"
+              leadingIcon={<Play size={18} weight="fill" />}
+              onClick={startBrew}
+            >
+              Mulai Seduh
+            </Button>
+          ) : undefined
         }
       >
-        <div {...stylex.props(styles.sheetValue)}>
-          <span {...stylex.props(styles.sheetRatio)}>{formatRatio(customRatio)}</span>
-          <span {...stylex.props(styles.sheetCaption)}>
-            {formatWeight(dose, settings.unit)} kopi →{" "}
-            {formatVolume(waterFor(dose, customRatio), settings.unit)} air
-          </span>
+        <div {...stylex.props(styles.methodRow)} role="group" aria-label="Pilih metode">
+          {methods.map((item) => {
+            const active = method === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => selectMethod(item.id)}
+                {...stylex.props(styles.method, active && styles.methodActive)}
+              >
+                <MethodIcon method={item.id} size={23} />
+                <span {...stylex.props(styles.methodLabel)}>{item.shortLabel}</span>
+              </button>
+            );
+          })}
         </div>
-        <Slider
-          label="Rasio"
-          min={8}
-          max={20}
-          step={1}
-          value={customRatio}
-          onChange={setCustomRatio}
-          valueLabel={formatRatio(customRatio)}
-        />
-        <div {...stylex.props(styles.quickSheetChips)}>
-          {[10, 12, 13, 14, 16, 18].map((preset) => (
-            <Chip
-              key={preset}
-              selected={customRatio === preset}
-              onClick={() => setCustomRatio(preset)}
-            >
-              {formatRatio(preset)}
-            </Chip>
-          ))}
-        </div>
+
+        {activeRecipe ? (
+          <div {...stylex.props(styles.recipeRow)} role="group" aria-label="Pilih resep">
+            {methodRecipes.map((recipe) => (
+              <Chip
+                key={recipe.id}
+                size="sm"
+                selected={recipe.id === activeRecipe.id}
+                onClick={() => selectRecipe(recipe)}
+                ariaLabel={`Resep ${recipe.name}${recipe.isCustom ? "" : " (bawaan)"}`}
+              >
+                {recipe.isCustom ? recipe.name : `${recipe.name} · Dasar`}
+              </Chip>
+            ))}
+          </div>
+        ) : (
+          <p {...stylex.props(styles.sheetEmpty)}>
+            Belum ada resep {methodMeta.shortLabel}. Buat resep dulu di koleksi, atau pilih metode
+            lain di atas.
+          </p>
+        )}
+
+        {activeRecipe ? (
+          <div {...stylex.props(styles.sheetForm)}>
+            <NumberField
+              label="Dosis kopi"
+              value={dose}
+              onChange={setDose}
+              min={5}
+              max={100}
+              step={1}
+              suffix="g"
+              hint="5–100 g"
+              ariaLabel="Dosis kopi dalam gram"
+            />
+
+            <div {...stylex.props(styles.ratioBlock)}>
+              <div {...stylex.props(styles.chipRow)}>
+                {PRESET_RATIOS.map((preset) => (
+                  <Chip key={preset} selected={ratio === preset} onClick={() => setRatio(preset)}>
+                    {formatRatio(preset)}
+                  </Chip>
+                ))}
+              </div>
+              <Slider
+                label="Rasio"
+                min={5}
+                max={25}
+                step={1}
+                value={ratio}
+                onChange={setRatio}
+                valueLabel={formatRatio(ratio)}
+              />
+              <span {...stylex.props(styles.ratioCaption)}>
+                {formatWeight(dose, settings.unit)} kopi → {formatVolume(waterMl, settings.unit)}{" "}
+                air
+              </span>
+            </div>
+          </div>
+        ) : null}
       </BottomSheet>
     </AppShell>
   );

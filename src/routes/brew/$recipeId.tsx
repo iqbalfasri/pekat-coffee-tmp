@@ -4,7 +4,6 @@ import {
   PauseIcon as Pause,
   PlayIcon as Play,
   SkipForwardIcon as SkipForward,
-  StopIcon as Stop,
   VibrateIcon as Vibrate,
   DeviceMobileSlashIcon as DeviceMobileSlash,
   SpeakerHighIcon as SpeakerHigh,
@@ -12,7 +11,7 @@ import {
   XIcon as X,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { Outlet, createFileRoute, useMatchRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
@@ -22,7 +21,8 @@ import { BackHeader } from "#/components/layout/TopBar";
 import { BottomSheet } from "#/components/ui/BottomSheet";
 import { Button } from "#/components/ui/Button";
 import { EmptyState } from "#/components/ui/EmptyState";
-import { METHODS } from "#/data/methods";
+import { resolveMethod } from "#/data/methods";
+import { getRecipeFn } from "#/functions/recipe.functions";
 import { useBrewTimer } from "#/hooks/useBrewTimer";
 import { withQuickBrew } from "#/lib/brew";
 import { playTestTone, primeAudio, vibrate } from "#/lib/feedback";
@@ -33,6 +33,7 @@ import {
   formatVolumeParts,
   formatWeight,
 } from "#/lib/format";
+import { toRecipe } from "#/lib/recipe";
 import type { Recipe } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useToast } from "#/providers/ToastProvider";
@@ -59,6 +60,7 @@ export const Route = createFileRoute("/brew/$recipeId")({
       autostart: search.autostart === 1 || search.autostart === "1" ? 1 : undefined,
     };
   },
+  loader: async ({ params }) => await getRecipeFn({ data: { id: params.recipeId } }),
   component: BrewTimerPage,
 });
 
@@ -494,13 +496,12 @@ const styles = stylex.create({
 });
 
 function BrewTimerPage() {
-  console.log("Brew timer page log here");
-
   const { recipeId } = Route.useParams();
   const { getRecipe } = useAppStore();
+  const row = Route.useLoaderData();
+  const recipe = row ? toRecipe(row) : (getRecipe(recipeId) ?? null);
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
-  const recipe = getRecipe(recipeId);
   const isResult = matchRoute({
     to: "/brew/$recipeId/result",
     params: { recipeId },
@@ -509,14 +510,14 @@ function BrewTimerPage() {
 
   if (isResult) return <Outlet />;
 
-  if (!recipe) {
+  if (!recipe || recipe.steps.length === 0) {
     return (
       <AppShell nav={false}>
         <BackHeader backTo="/recipes" title="Timer" />
         <EmptyState
           icon={<Coffee size={28} />}
           title="Resep tidak ditemukan"
-          description="Timer membutuhkan resep yang valid. Kembali ke koleksi untuk memilih resep."
+          description="Timer membutuhkan resep dengan langkah seduh. Kembali ke koleksi untuk memilih resep."
           action={
             <Button variant="secondary" onClick={() => void navigate({ to: "/recipes" })}>
               Kembali ke resep
@@ -533,7 +534,7 @@ function BrewTimerPage() {
 function TimerSession({ recipe }: { recipe: Recipe }) {
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const { settings, updateSettings } = useAppStore();
+  const { settings, methodMap, updateSettings } = useAppStore();
   const { showToast } = useToast();
   const [stopOpen, setStopOpen] = useState(false);
   const finishToastShown = useRef(false);
@@ -593,7 +594,7 @@ function TimerSession({ recipe }: { recipe: Recipe }) {
     };
   }, [timer.status]);
 
-  const method = METHODS[activeRecipe.method];
+  const method = resolveMethod(methodMap, activeRecipe.method);
   const timeLabel = formatTimer(timer.status === "finished" ? timer.totalSec : timer.remainingSec);
   const target =
     timer.targetWaterMl !== null ? formatVolumeParts(timer.targetWaterMl, settings.unit) : null;
@@ -861,17 +862,7 @@ function TimerSession({ recipe }: { recipe: Recipe }) {
               </span>
             </button>
 
-            <button
-              type="button"
-              aria-label="Hentikan seduhan"
-              onClick={() => setStopOpen(true)}
-              {...stylex.props(styles.control)}
-            >
-              <span {...stylex.props(styles.controlCircle)}>
-                <Stop size={17} />
-              </span>
-              <span {...stylex.props(styles.controlLabel)}>Stop</span>
-            </button>
+            <span {...stylex.props(styles.control)} aria-hidden="true" />
           </div>
         ) : null}
 

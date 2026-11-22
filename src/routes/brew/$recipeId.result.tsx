@@ -3,10 +3,9 @@ import {
   CoffeeIcon as Coffee,
   HeartIcon as Heart,
   FloppyDiskIcon as FloppyDisk,
-  SparkleIcon as Sparkle,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import { AppShell } from "#/components/layout/AppShell";
@@ -21,10 +20,13 @@ import { RatingStars } from "#/components/ui/RatingStars";
 import { Slider } from "#/components/ui/Slider";
 import { TextField } from "#/components/ui/TextField";
 import { TextArea } from "#/components/ui/TextField";
+import { createBrewFn } from "#/functions/brew.functions";
 import { GRIND_OPTIONS, snapshotRecipe, withQuickBrew } from "#/lib/brew";
 import { formatDurationLong, formatTimer, parseTimeInput } from "#/lib/format";
-import type { BrewLog, Recipe, TastingProfile } from "#/lib/types";
+import { toRecipe } from "#/lib/recipe";
+import type { Recipe, TastingProfile } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
+import { useAuth } from "#/providers/AuthProvider";
 import { useToast } from "#/providers/ToastProvider";
 import {
   colors,
@@ -50,6 +52,8 @@ export const Route = createFileRoute("/brew/$recipeId/result")({
   },
   component: BrewResultPage,
 });
+
+const brewRoute = getRouteApi("/brew/$recipeId");
 
 const RATING_WORDS: Record<number, string> = {
   1: "Perlu diperbaiki",
@@ -213,8 +217,9 @@ const styles = stylex.create({
 function BrewResultPage() {
   const { recipeId } = Route.useParams();
   const { getRecipe } = useAppStore();
+  const row = brewRoute.useLoaderData();
+  const recipe = row ? toRecipe(row) : (getRecipe(recipeId) ?? null);
   const navigate = useNavigate();
-  const recipe = getRecipe(recipeId);
 
   if (!recipe) {
     return (
@@ -240,7 +245,8 @@ function BrewResultPage() {
 function ResultForm({ recipe }: { recipe: Recipe }) {
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const { settings, saveBrew, toggleFavorite } = useAppStore();
+  const { settings, toggleFavorite } = useAppStore();
+  const { session, ready, openAuth } = useAuth();
   const { showToast } = useToast();
   const activeRecipe = useMemo(() => {
     if (search.dose && search.ratio) {
@@ -263,6 +269,7 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
   const [timeError, setTimeError] = useState("");
   const [quickNotes, setQuickNotes] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const toggleQuickNote = (note: string) => {
     setQuickNotes((current) =>
@@ -282,7 +289,14 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
     return parsed;
   };
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
+    if (!ready) return;
+    if (!session) {
+      showToast("Masuk dulu untuk menyimpan hasil seduhan.", { variant: "warning" });
+      openAuth();
+      return;
+    }
     if (rating === 0) {
       showToast("Beri rating bintang dulu sebelum menyimpan.", {
         variant: "warning",
@@ -295,11 +309,10 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
 
     const combinedNotes = [...quickNotes];
     if (notes.trim()) combinedNotes.push(notes.trim());
-    const log: BrewLog = {
-      id: `brew-${Date.now().toString(36)}`,
+
+    const payload = {
       recipeId: activeRecipe.id,
       recipeName: activeRecipe.name,
-      recipe: snapshotRecipe(activeRecipe),
       method: activeRecipe.method,
       bean: activeRecipe.bean,
       coffeeG: activeRecipe.coffeeG,
@@ -314,11 +327,20 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
       rating,
       tasting,
       notes: combinedNotes.join(" · "),
+      recipeSnapshot: snapshotRecipe(activeRecipe),
     };
 
-    saveBrew(log);
-    showToast("Seduhan tersimpan di riwayat.");
-    void navigate({ to: "/history" });
+    setSaving(true);
+    try {
+      await createBrewFn({ data: payload });
+      showToast("Seduhan tersimpan di riwayat.");
+      void navigate({ to: "/history" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Gagal menyimpan seduhan";
+      showToast(message, { variant: "danger" });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -373,7 +395,6 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
                 <div {...stylex.props(styles.cardTitle)}>Profil rasa</div>
                 <div {...stylex.props(styles.cardSubtitle)}>1 rendah · 5 tinggi</div>
               </div>
-              <Sparkle size={18} color={colors.brand} aria-hidden="true" />
             </div>
             <div {...stylex.props(styles.tastingList)}>
               <Slider
@@ -482,8 +503,14 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
       </Screen>
 
       <div {...stylex.props(styles.actionBar)}>
-        <Button fullWidth size="lg" leadingIcon={<FloppyDisk size={18} />} onClick={save}>
-          Simpan ke Riwayat
+        <Button
+          fullWidth
+          size="lg"
+          leadingIcon={<FloppyDisk size={18} />}
+          onClick={() => void save()}
+          disabled={saving}
+        >
+          {saving ? "Menyimpan..." : "Simpan ke Riwayat"}
         </Button>
         <Button
           fullWidth
@@ -499,7 +526,7 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
         </Button>
         <span {...stylex.props(styles.saveHint)}>
           <FloppyDisk size={12} aria-hidden="true" />
-          Tersimpan lokal di perangkat ini
+          Tersimpan ke akunmu
         </span>
       </div>
     </AppShell>

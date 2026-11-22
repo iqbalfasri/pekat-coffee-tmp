@@ -5,10 +5,11 @@ import { Link } from "@tanstack/react-router";
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { Chip } from "#/components/ui/Chip";
 import { IconButton } from "#/components/ui/IconButton";
-import { METHODS } from "#/data/methods";
+import { resolveMethod } from "#/data/methods";
 import { formatDurationCompact, formatRatio, formatVolume, formatWeight } from "#/lib/format";
 import type { Recipe } from "#/lib/types";
 import type { UnitPreference } from "#/lib/types";
+import { useAppStore } from "#/providers/AppStoreProvider";
 import {
   colors,
   duration,
@@ -149,7 +150,8 @@ const styles = stylex.create({
 });
 
 export function RecipeCard({ recipe, unit, compact = false, onToggleFavorite }: RecipeCardProps) {
-  const method = METHODS[recipe.method];
+  const { methodMap } = useAppStore();
+  const method = resolveMethod(methodMap, recipe.method);
 
   return (
     <article {...stylex.props(styles.card, compact && styles.compact)}>
@@ -176,9 +178,11 @@ export function RecipeCard({ recipe, unit, compact = false, onToggleFavorite }: 
           <span {...stylex.props(styles.method)}>{method.label}</span>
         </div>
         <h3 {...stylex.props(styles.title)}>{recipe.name}</h3>
-        <p {...stylex.props(styles.bean)}>
-          {recipe.bean} · {recipe.origin}
-        </p>
+        {recipe.bean || recipe.origin ? (
+          <p {...stylex.props(styles.bean)}>
+            {[recipe.bean, recipe.origin].filter(Boolean).join(" · ")}
+          </p>
+        ) : null}
         {!compact ? <p {...stylex.props(styles.description)}>{recipe.description}</p> : null}
         {!compact ? (
           <div {...stylex.props(styles.notes)}>

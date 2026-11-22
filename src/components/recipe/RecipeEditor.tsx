@@ -7,13 +7,14 @@ import {
   CoffeeIcon as Coffee,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { BackHeader } from "#/components/layout/TopBar";
+import { AddMethodSheet } from "#/components/method/AddMethodSheet";
 import { Button } from "#/components/ui/Button";
 import { Chip } from "#/components/ui/Chip";
 import { EmptyState } from "#/components/ui/EmptyState";
@@ -22,11 +23,17 @@ import { NumberField } from "#/components/ui/NumberField";
 import { SectionHeader } from "#/components/ui/SectionHeader";
 import { Switch } from "#/components/ui/Switch";
 import { TextArea, TextField } from "#/components/ui/TextField";
-import { METHOD_LIST, METHODS } from "#/data/methods";
+import { METHODS } from "#/data/methods";
+import { listBeansFn } from "#/functions/bean.functions";
+import { getMethodBySlugFn } from "#/functions/method.functions";
+import { createRecipeFn, updateRecipeFn } from "#/functions/recipe.functions";
 import { GRIND_OPTIONS } from "#/lib/brew";
+import type { BeanRow } from "#/lib/contract/bean";
 import { formatDurationLong, formatRatio, formatVolume, waterFor } from "#/lib/format";
-import type { BrewMethodId, BrewStep, Recipe, RoastLevel } from "#/lib/types";
+import { toRecipeInput } from "#/lib/recipe";
+import type { BrewMethodId, BrewStep, MethodMeta, Recipe } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
+import { useAuth } from "#/providers/AuthProvider";
 import { useToast } from "#/providers/ToastProvider";
 import {
   colors,
@@ -39,14 +46,6 @@ import {
   space,
   zIndex,
 } from "#/styles/tokens.stylex";
-
-export const ROAST_LEVELS: RoastLevel[] = [
-  "Light",
-  "Medium-Light",
-  "Medium",
-  "Medium-Dark",
-  "Dark",
-];
 
 const NOTE_SUGGESTIONS = [
   "Jeruk",
@@ -118,6 +117,7 @@ function blankRecipe(): Recipe {
     method: "v60",
     description: "",
     bean: "",
+    beanId: null,
     origin: "",
     roast: "Medium",
     coffeeG: meta.defaultCoffeeG,
@@ -313,17 +313,19 @@ interface RecipeEditorProps {
 
 export function RecipeEditor({ recipe }: RecipeEditorProps) {
   const navigate = useNavigate();
-  const { saveRecipe } = useAppStore();
+  const router = useRouter();
+  const { methods, methodMap } = useAppStore();
+  const { session, ready, openAuth } = useAuth();
   const { showToast } = useToast();
+  const [addMethodOpen, setAddMethodOpen] = useState(false);
+  const [beans, setBeans] = useState<BeanRow[]>([]);
   const isNew = !recipe;
   const seed = useMemo(() => recipe ?? blankRecipe(), [recipe]);
 
   const [name, setName] = useState(seed.name);
   const [method, setMethod] = useState<BrewMethodId>(seed.method);
   const [description, setDescription] = useState(seed.description);
-  const [bean, setBean] = useState(seed.bean);
-  const [origin, setOrigin] = useState(seed.origin);
-  const [roast, setRoast] = useState<RoastLevel>(seed.roast);
+  const [beanId, setBeanId] = useState<string | null>(seed.beanId ?? null);
   const [coffeeG, setCoffeeG] = useState(seed.coffeeG);
   const [ratio, setRatio] = useState(seed.ratio);
   const [tempC, setTempC] = useState(seed.tempC);
@@ -331,6 +333,27 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
   const [notes, setNotes] = useState<string[]>(seed.notes);
   const [customNote, setCustomNote] = useState("");
   const [steps, setSteps] = useState<BrewStep[]>(seed.steps);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!session) return;
+
+    let cancelled = false;
+    listBeansFn()
+      .then((rows) => {
+        if (!cancelled) setBeans(rows);
+        return;
+      })
+      .catch((error: unknown) => {
+        console.error("Gagal memuat bean:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const availableBeans = session ? beans : [];
 
   const waterMl = waterFor(coffeeG, ratio);
   const totalSec = useMemo(
@@ -349,8 +372,9 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
     }
   };
 
-  const selectMethod = (nextMethod: BrewMethodId) => {
-    const meta = METHODS[nextMethod];
+  const selectMethod = (nextMethod: BrewMethodId, metaOverride?: MethodMeta) => {
+    const meta = metaOverride ?? methodMap[nextMethod];
+    if (!meta) return;
     const previousWater = waterFor(coffeeG, ratio);
     const nextWater = waterFor(meta.defaultCoffeeG, meta.defaultRatio);
     setMethod(nextMethod);
@@ -449,7 +473,22 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
     setCustomNote("");
   };
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
+
+    if (!ready) {
+      showToast("Sesi masih dimuat. Coba lagi sebentar.", {
+        variant: "warning",
+      });
+      return;
+    }
+
+    if (!session) {
+      showToast("Masuk dulu untuk menyimpan resep.", { variant: "warning" });
+      openAuth();
+      return;
+    }
+
     if (name.trim().length < 3) {
       showToast("Nama resep minimal 3 karakter.", { variant: "warning" });
       return;
@@ -468,7 +507,6 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
       return;
     }
 
-    const id = recipe?.id ?? `custom-${Date.now().toString(36)}`;
     const normalizedSteps = steps.map((step) => ({
       ...step,
       label: step.label.trim(),
@@ -480,13 +518,14 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
     }));
 
     const saved: Recipe = {
-      id,
+      id: recipe?.id ?? "",
       name: name.trim(),
       method,
       description: description.trim(),
-      bean: bean.trim() || "House blend",
-      origin: origin.trim() || "Lokal",
-      roast,
+      bean: "",
+      beanId,
+      origin: "",
+      roast: "Medium",
       coffeeG,
       waterMl,
       ratio,
@@ -499,12 +538,32 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
       isCustom: true,
     };
 
-    saveRecipe(saved);
-    showToast(isNew ? "Resep baru tersimpan." : "Perubahan resep tersimpan.");
-    void navigate({
-      to: "/recipes/$recipeId",
-      params: { recipeId: saved.id },
-    });
+    setSaving(true);
+
+    try {
+      const methodRecord = await getMethodBySlugFn({ data: { slug: method } });
+      if (!methodRecord) {
+        showToast("Metode tidak ditemukan.", { variant: "warning" });
+        return;
+      }
+
+      const input = toRecipeInput(saved, methodRecord.id);
+      const savedId = recipe
+        ? (await updateRecipeFn({ data: { id: recipe.id, data: input } })).id
+        : (await createRecipeFn({ data: input })).id;
+
+      showToast(isNew ? "Resep baru tersimpan." : "Perubahan resep tersimpan.");
+      await router.invalidate();
+      void navigate({
+        to: "/recipes/$recipeId",
+        params: { recipeId: savedId },
+      });
+    } catch (error) {
+      console.error("Gagal menyimpan resep:", error);
+      showToast("Gagal menyimpan resep.", { variant: "danger" });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const unselectedSuggestions = NOTE_SUGGESTIONS.filter((note) => !notes.includes(note));
@@ -521,7 +580,7 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
             {isNew ? "Cangkir versimu." : "Sempurnakan resepmu."}
           </h1>
           <p {...stylex.props(styles.subtitle)}>
-            Isi detail dasar, rasio, dan langkah. Semua tersimpan lokal di perangkat ini.
+            Isi detail dasar, rasio, dan langkah. Semua perubahan langsung masuk ke koleksi.
           </p>
         </section>
 
@@ -537,7 +596,7 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
           <div {...stylex.props(styles.fieldGroup)}>
             <span {...stylex.props(styles.fieldLabel)}>Metode</span>
             <div {...stylex.props(styles.chipRow)}>
-              {METHOD_LIST.map((item) => (
+              {methods.map((item) => (
                 <Chip
                   key={item.id}
                   selected={method === item.id}
@@ -547,6 +606,9 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
                   {item.label}
                 </Chip>
               ))}
+              <Chip tone="brand" icon={<Plus size={15} />} onClick={() => setAddMethodOpen(true)}>
+                Metode baru
+              </Chip>
             </div>
           </div>
 
@@ -557,33 +619,37 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
             onChange={(event) => setDescription(event.target.value)}
           />
 
-          <TextField
-            label="Biji kopi"
-            placeholder="Contoh: Gayo Wine Process"
-            value={bean}
-            onChange={(event) => setBean(event.target.value)}
-          />
-          <TextField
-            label="Asal"
-            placeholder="Contoh: Aceh"
-            value={origin}
-            onChange={(event) => setOrigin(event.target.value)}
-          />
-
           <div {...stylex.props(styles.fieldGroup)}>
-            <span {...stylex.props(styles.fieldLabel)}>Tingkat sangrai</span>
-            <div {...stylex.props(styles.chipRow)}>
-              {ROAST_LEVELS.map((level) => (
-                <Chip
-                  key={level}
-                  size="sm"
-                  selected={roast === level}
-                  onClick={() => setRoast(level)}
-                >
-                  {level}
+            <span {...stylex.props(styles.fieldLabel)}>Bean (opsional)</span>
+            {ready && !session ? (
+              <div {...stylex.props(styles.addNoteRow)}>
+                <span {...stylex.props(styles.notesEmpty)}>Masuk untuk memakai bean.</span>
+                <Button size="sm" variant="secondary" onClick={openAuth}>
+                  Masuk
+                </Button>
+              </div>
+            ) : (
+              <div {...stylex.props(styles.chipRow)}>
+                <Chip size="sm" selected={beanId === null} onClick={() => setBeanId(null)}>
+                  Tanpa bean
                 </Chip>
-              ))}
-            </div>
+                {availableBeans.map((item) => (
+                  <Chip
+                    key={item.id}
+                    size="sm"
+                    selected={beanId === item.id}
+                    onClick={() => setBeanId(item.id)}
+                  >
+                    {item.name}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            {session && availableBeans.length === 0 ? (
+              <span {...stylex.props(styles.notesEmpty)}>
+                Belum ada bean. Tambahkan dari halaman Profil.
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -806,10 +872,23 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
       </Screen>
 
       <div {...stylex.props(styles.actionBar)}>
-        <Button fullWidth size="lg" leadingIcon={<FloppyDisk size={18} />} onClick={save}>
+        <Button
+          fullWidth
+          size="lg"
+          leadingIcon={<FloppyDisk size={18} />}
+          loading={saving}
+          disabled={saving}
+          onClick={save}
+        >
           {isNew ? "Simpan resep" : "Simpan perubahan"}
         </Button>
       </div>
+
+      <AddMethodSheet
+        open={addMethodOpen}
+        onClose={() => setAddMethodOpen(false)}
+        onCreated={(created) => selectMethod(created.id, created)}
+      />
     </AppShell>
   );
 }
