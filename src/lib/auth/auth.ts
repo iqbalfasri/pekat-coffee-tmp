@@ -1,14 +1,33 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
+import { emailOTP } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
+import { Resend } from "resend";
 
 import { db } from "#/lib/db";
 import * as schema from "#/lib/db/schemas";
 
-export const auth = betterAuth({
+export const betterAuthInstance = betterAuth({
   database: drizzleAdapter(db, {
     provider: "sqlite",
     schema,
   }),
-  plugins: [tanstackStartCookies()],
+  plugins: [
+    emailOTP({
+      async sendVerificationOTP({ email, otp, type }) {
+        const resend = new Resend(process.env.RESEND_API_KEY);
+
+        const { error } = await resend.emails.send({
+          from: "onboarding@resend.dev",
+          to: email,
+          subject: type === "sign-in" ? "Your sign-in code" : "Your verification code",
+          html: `Your code is <strong>${otp}</strong>.`,
+        });
+        if (error) throw new Error(`Resend: ${error.message}`);
+        console.log(`Sending ${type} OTP to ${email}: ${otp}`);
+      },
+    }),
+    tanstackStartCookies(),
+  ],
+  advanced: { cookiePrefix: "pekat_coffee" },
 });

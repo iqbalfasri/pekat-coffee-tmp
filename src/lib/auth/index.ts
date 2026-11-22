@@ -1,1 +1,1 @@
-export * from "./auth.functions";
+export * from "./client";
