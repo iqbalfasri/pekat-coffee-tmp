@@ -1,0 +1,1 @@
+ALTER TABLE `recipe` ADD `bean_id` text REFERENCES bean(id);
