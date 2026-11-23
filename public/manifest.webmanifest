@@ -1,0 +1,39 @@
+{
+  "name": "Pekat Coffee — Barista Assistant",
+  "short_name": "Pekat Coffee",
+  "description": "Kalkulator resep, timer seduh terpandu, dan jurnal rasa untuk V60, AeroPress, French Press, Moka Pot, dan Cold Brew.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "id",
+  "background_color": "#F6F4EC",
+  "theme_color": "#F6F4EC",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -17,6 +17,11 @@ import { Route as BrewRecipeIdRouteImport } from './routes/brew/$recipeId'
 import { Route as RecipesIndexRouteImport } from './routes/recipes/index'
 import { Route as RecipesRecipeIdRouteImport } from './routes/recipes/$recipeId'
 import { Route as RecipesNewRouteImport } from './routes/recipes/new'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiMethodIndexRouteImport } from './routes/api/method/index'
+import { Route as ApiMethodMethodIdRouteImport } from './routes/api/method/$methodId'
+import { Route as ApiRecipesIndexRouteImport } from './routes/api/recipes/index'
+import { Route as ApiRecipesMethodSlugRouteImport } from './routes/api/recipes/$methodSlug'
 import { Route as BrewRecipeIdResultRouteImport } from './routes/brew/$recipeId.result'
 import { Route as RecipesRecipeIdEditRouteImport } from './routes/recipes/$recipeId.edit'
 
@@ -60,6 +65,31 @@ const RecipesNewRoute = RecipesNewRouteImport.update({
   path: '/recipes/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMethodIndexRoute = ApiMethodIndexRouteImport.update({
+  id: '/api/method/',
+  path: '/api/method/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMethodMethodIdRoute = ApiMethodMethodIdRouteImport.update({
+  id: '/api/method/$methodId',
+  path: '/api/method/$methodId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRecipesIndexRoute = ApiRecipesIndexRouteImport.update({
+  id: '/api/recipes/',
+  path: '/api/recipes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRecipesMethodSlugRoute = ApiRecipesMethodSlugRouteImport.update({
+  id: '/api/recipes/$methodSlug',
+  path: '/api/recipes/$methodSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BrewRecipeIdResultRoute = BrewRecipeIdResultRouteImport.update({
   id: '/result',
   path: '/result',
@@ -80,8 +110,13 @@ export interface FileRoutesByFullPath {
   '/recipes/$recipeId': typeof RecipesRecipeIdRouteWithChildren
   '/recipes/new': typeof RecipesNewRoute
   '/recipes/': typeof RecipesIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/method/$methodId': typeof ApiMethodMethodIdRoute
+  '/api/recipes/$methodSlug': typeof ApiRecipesMethodSlugRoute
   '/brew/$recipeId/result': typeof BrewRecipeIdResultRoute
   '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
+  '/api/method/': typeof ApiMethodIndexRoute
+  '/api/recipes/': typeof ApiRecipesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -92,8 +127,13 @@ export interface FileRoutesByTo {
   '/recipes/$recipeId': typeof RecipesRecipeIdRouteWithChildren
   '/recipes/new': typeof RecipesNewRoute
   '/recipes': typeof RecipesIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/method/$methodId': typeof ApiMethodMethodIdRoute
+  '/api/recipes/$methodSlug': typeof ApiRecipesMethodSlugRoute
   '/brew/$recipeId/result': typeof BrewRecipeIdResultRoute
   '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
+  '/api/method': typeof ApiMethodIndexRoute
+  '/api/recipes': typeof ApiRecipesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,8 +145,13 @@ export interface FileRoutesById {
   '/recipes/$recipeId': typeof RecipesRecipeIdRouteWithChildren
   '/recipes/new': typeof RecipesNewRoute
   '/recipes/': typeof RecipesIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/method/$methodId': typeof ApiMethodMethodIdRoute
+  '/api/recipes/$methodSlug': typeof ApiRecipesMethodSlugRoute
   '/brew/$recipeId/result': typeof BrewRecipeIdResultRoute
   '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
+  '/api/method/': typeof ApiMethodIndexRoute
+  '/api/recipes/': typeof ApiRecipesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -119,8 +164,13 @@ export interface FileRouteTypes {
     | '/recipes/$recipeId'
     | '/recipes/new'
     | '/recipes/'
+    | '/api/auth/$'
+    | '/api/method/$methodId'
+    | '/api/recipes/$methodSlug'
     | '/brew/$recipeId/result'
     | '/recipes/$recipeId/edit'
+    | '/api/method/'
+    | '/api/recipes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -131,8 +181,13 @@ export interface FileRouteTypes {
     | '/recipes/$recipeId'
     | '/recipes/new'
     | '/recipes'
+    | '/api/auth/$'
+    | '/api/method/$methodId'
+    | '/api/recipes/$methodSlug'
     | '/brew/$recipeId/result'
     | '/recipes/$recipeId/edit'
+    | '/api/method'
+    | '/api/recipes'
   id:
     | '__root__'
     | '/'
@@ -143,8 +198,13 @@ export interface FileRouteTypes {
     | '/recipes/$recipeId'
     | '/recipes/new'
     | '/recipes/'
+    | '/api/auth/$'
+    | '/api/method/$methodId'
+    | '/api/recipes/$methodSlug'
     | '/brew/$recipeId/result'
     | '/recipes/$recipeId/edit'
+    | '/api/method/'
+    | '/api/recipes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -156,6 +216,11 @@ export interface RootRouteChildren {
   RecipesRecipeIdRoute: typeof RecipesRecipeIdRouteWithChildren
   RecipesNewRoute: typeof RecipesNewRoute
   RecipesIndexRoute: typeof RecipesIndexRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiMethodMethodIdRoute: typeof ApiMethodMethodIdRoute
+  ApiRecipesMethodSlugRoute: typeof ApiRecipesMethodSlugRoute
+  ApiMethodIndexRoute: typeof ApiMethodIndexRoute
+  ApiRecipesIndexRoute: typeof ApiRecipesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -216,6 +281,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecipesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/method/': {
+      id: '/api/method/'
+      path: '/api/method'
+      fullPath: '/api/method/'
+      preLoaderRoute: typeof ApiMethodIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/method/$methodId': {
+      id: '/api/method/$methodId'
+      path: '/api/method/$methodId'
+      fullPath: '/api/method/$methodId'
+      preLoaderRoute: typeof ApiMethodMethodIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/recipes/': {
+      id: '/api/recipes/'
+      path: '/api/recipes'
+      fullPath: '/api/recipes/'
+      preLoaderRoute: typeof ApiRecipesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/recipes/$methodSlug': {
+      id: '/api/recipes/$methodSlug'
+      path: '/api/recipes/$methodSlug'
+      fullPath: '/api/recipes/$methodSlug'
+      preLoaderRoute: typeof ApiRecipesMethodSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/brew/$recipeId/result': {
       id: '/brew/$recipeId/result'
       path: '/result'
@@ -266,6 +366,11 @@ const rootRouteChildren: RootRouteChildren = {
   RecipesRecipeIdRoute: RecipesRecipeIdRouteWithChildren,
   RecipesNewRoute: RecipesNewRoute,
   RecipesIndexRoute: RecipesIndexRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiMethodMethodIdRoute: ApiMethodMethodIdRoute,
+  ApiRecipesMethodSlugRoute: ApiRecipesMethodSlugRoute,
+  ApiMethodIndexRoute: ApiMethodIndexRoute,
+  ApiRecipesIndexRoute: ApiRecipesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

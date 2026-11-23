@@ -211,7 +211,6 @@ export function NumberField({
           <Plus size={18} weight="bold" />
         </button>
       </div>
-      {hint ? null : null}
     </div>
   );
 }

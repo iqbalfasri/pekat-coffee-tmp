@@ -3,10 +3,12 @@ import {
   PlusIcon as Plus,
   MagnifyingGlassIcon as MagnifyingGlass,
   MagnifyingGlassMinusIcon as MagnifyingGlassMinus,
+  WarningCircleIcon as WarningCircle,
   XIcon as X,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
@@ -18,8 +20,10 @@ import { Button } from "#/components/ui/Button";
 import { Chip } from "#/components/ui/Chip";
 import { EmptyState } from "#/components/ui/EmptyState";
 import { TextField } from "#/components/ui/TextField";
-import { METHOD_LIST, METHODS } from "#/data/methods";
-import type { BrewMethodId } from "#/lib/types";
+import { resolveMethod } from "#/data/methods";
+import { getRecipesFn, updateRecipeFn } from "#/functions/recipe.functions";
+import { toRecipe } from "#/lib/recipe";
+import type { BrewMethodId, Recipe } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useToast } from "#/providers/ToastProvider";
 import {
@@ -35,6 +39,8 @@ import {
 
 export const Route = createFileRoute("/recipes/")({
   component: RecipesPage,
+  errorComponent: RecipesError,
+  loader: async () => await getRecipesFn(),
 });
 
 const styles = stylex.create({
@@ -124,12 +130,47 @@ const styles = stylex.create({
   },
 });
 
+function RecipesError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter();
+  const message =
+    error instanceof Error && error.message
+      ? error.message
+      : "Terjadi kesalahan saat memuat resep.";
+
+  const retry = () => {
+    reset?.();
+    void router.invalidate();
+  };
+
+  return (
+    <AppShell nav>
+      <PageHeader title="Resep" eyebrow="Koleksi Pekat Coffee" />
+      <Screen noTop>
+        <EmptyState
+          icon={<WarningCircle size={28} />}
+          title="Gagal memuat resep"
+          description={message}
+          action={
+            <Button variant="secondary" onClick={retry}>
+              Coba lagi
+            </Button>
+          }
+        />
+      </Screen>
+    </AppShell>
+  );
+}
+
 function RecipesPage() {
-  const { recipes, settings, toggleFavorite } = useAppStore();
+  const router = useRouter();
+  const { settings, methods, methodMap } = useAppStore();
   const { showToast } = useToast();
   const [query, setQuery] = useState("");
   const [method, setMethod] = useState<BrewMethodId | "all">("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+
+  const rows = Route.useLoaderData();
+  const recipes = useMemo(() => rows.map(toRecipe), [rows]);
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -137,7 +178,7 @@ function RecipesPage() {
       if (method !== "all" && recipe.method !== method) return false;
       if (favoritesOnly && !recipe.favorite) return false;
       if (!normalized) return true;
-      const methodLabel = METHODS[recipe.method].label.toLowerCase();
+      const methodLabel = resolveMethod(methodMap, recipe.method).label.toLowerCase();
       return (
         recipe.name.toLowerCase().includes(normalized) ||
         recipe.bean.toLowerCase().includes(normalized) ||
@@ -146,7 +187,7 @@ function RecipesPage() {
         recipe.notes.some((note) => note.toLowerCase().includes(normalized))
       );
     });
-  }, [recipes, method, favoritesOnly, query]);
+  }, [recipes, method, favoritesOnly, query, methodMap]);
 
   const favoriteCount = recipes.filter((recipe) => recipe.favorite).length;
   const hasFilters = query.trim().length > 0 || method !== "all" || favoritesOnly;
@@ -155,6 +196,17 @@ function RecipesPage() {
     setQuery("");
     setMethod("all");
     setFavoritesOnly(false);
+  };
+
+  const toggleFavorite = async (recipe: Recipe) => {
+    try {
+      await updateRecipeFn({ data: { id: recipe.id, data: { favorite: !recipe.favorite } } });
+      showToast(recipe.favorite ? "Dihapus dari favorit" : "Disimpan ke favorit");
+      await router.invalidate();
+    } catch (error) {
+      console.error("Gagal memperbarui favorit:", error);
+      showToast("Gagal memperbarui favorit.", { variant: "danger" });
+    }
   };
 
   return (
@@ -204,7 +256,7 @@ function RecipesPage() {
           >
             Favorit
           </Chip>
-          {METHOD_LIST.map((item) => (
+          {methods.map((item) => (
             <Chip
               key={item.id}
               selected={method === item.id}
@@ -240,8 +292,7 @@ function RecipesPage() {
                   recipe={recipe}
                   unit={settings.unit}
                   onToggleFavorite={() => {
-                    toggleFavorite(recipe.id);
-                    showToast(recipe.favorite ? "Dihapus dari favorit" : "Disimpan ke favorit");
+                    void toggleFavorite(recipe);
                   }}
                 />
               ))}

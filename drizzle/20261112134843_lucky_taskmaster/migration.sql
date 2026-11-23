@@ -1,0 +1,1 @@
+ALTER TABLE `method` ADD `slug` text NOT NULL;

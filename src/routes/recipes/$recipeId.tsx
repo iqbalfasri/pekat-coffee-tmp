@@ -8,15 +8,24 @@ import {
   ScalesIcon as Scales,
   SlidersHorizontalIcon as SlidersHorizontal,
   ThermometerIcon as Thermometer,
+  TrashIcon as Trash,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { Outlet, createFileRoute, useMatchRoute, useNavigate } from "@tanstack/react-router";
+import {
+  Outlet,
+  createFileRoute,
+  useMatchRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
+import { useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { StepTimeline } from "#/components/brew/StepTimeline";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { BackHeader } from "#/components/layout/TopBar";
+import { BottomSheet } from "#/components/ui/BottomSheet";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { Chip } from "#/components/ui/Chip";
@@ -24,7 +33,13 @@ import { EmptyState } from "#/components/ui/EmptyState";
 import { IconButton } from "#/components/ui/IconButton";
 import { MetricCard } from "#/components/ui/MetricCard";
 import { SectionHeader } from "#/components/ui/SectionHeader";
-import { METHODS } from "#/data/methods";
+import { resolveMethod } from "#/data/methods";
+import {
+  createRecipeFn,
+  deleteRecipeFn,
+  getRecipeFn,
+  updateRecipeFn,
+} from "#/functions/recipe.functions";
 import { primeAudio } from "#/lib/feedback";
 import {
   formatDurationCompact,
@@ -33,6 +48,7 @@ import {
   formatVolumeParts,
   formatWeightParts,
 } from "#/lib/format";
+import { toRecipe, toRecipeInput } from "#/lib/recipe";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useToast } from "#/providers/ToastProvider";
 import {
@@ -49,6 +65,7 @@ import {
 
 export const Route = createFileRoute("/recipes/$recipeId")({
   component: RecipeDetailPage,
+  loader: async ({ params }) => await getRecipeFn({ data: { id: params.recipeId } }),
 });
 
 const styles = stylex.create({
@@ -167,15 +184,24 @@ const styles = stylex.create({
   actionHalf: {
     flex: 1,
   },
+  sheetBody: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
+  },
 });
 
 function RecipeDetailPage() {
   const { recipeId } = Route.useParams();
+  const router = useRouter();
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
-  const { getRecipe, settings, toggleFavorite, duplicateRecipe } = useAppStore();
+  const { settings, methodMap } = useAppStore();
   const { showToast } = useToast();
-  const recipe = getRecipe(recipeId);
+  const row = Route.useLoaderData();
+  const recipe = row ? toRecipe(row) : null;
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const isEditing = matchRoute({
     to: "/recipes/$recipeId/edit",
     params: { recipeId },
@@ -184,7 +210,7 @@ function RecipeDetailPage() {
 
   if (isEditing) return <Outlet />;
 
-  if (!recipe) {
+  if (!recipe || !row) {
     return (
       <AppShell nav={false}>
         <BackHeader backTo="/recipes" title="Detail resep" />
@@ -204,7 +230,7 @@ function RecipeDetailPage() {
     );
   }
 
-  const method = METHODS[recipe.method];
+  const method = resolveMethod(methodMap, recipe.method);
   const dose = formatWeightParts(recipe.coffeeG, settings.unit);
   const water = formatVolumeParts(recipe.waterMl, settings.unit);
 
@@ -217,14 +243,49 @@ function RecipeDetailPage() {
     });
   };
 
-  const duplicate = () => {
-    const copy = duplicateRecipe(recipe.id);
-    if (!copy) return;
-    showToast("Resep diduplikat. Silakan sesuaikan.");
-    void navigate({
-      to: "/recipes/$recipeId/edit",
-      params: { recipeId: copy.id },
-    });
+  const toggleFavorite = async () => {
+    try {
+      await updateRecipeFn({ data: { id: recipe.id, data: { favorite: !recipe.favorite } } });
+      showToast(recipe.favorite ? "Dihapus dari favorit" : "Disimpan ke favorit");
+      await router.invalidate();
+    } catch (error) {
+      console.error("Gagal memperbarui favorit:", error);
+      showToast("Gagal memperbarui favorit.", { variant: "danger" });
+    }
+  };
+
+  const duplicate = async () => {
+    try {
+      const copyName = `${recipe.name} (salinan)`;
+      const input = toRecipeInput({ ...recipe, name: copyName }, row.method.id);
+      const copy = await createRecipeFn({
+        data: { ...input, favorite: false },
+      });
+
+      showToast("Resep diduplikat. Silakan sesuaikan.");
+      await router.invalidate();
+      void navigate({
+        to: "/recipes/$recipeId/edit",
+        params: { recipeId: copy.id },
+      });
+    } catch (error) {
+      console.error("Gagal menduplikat resep:", error);
+      showToast("Gagal menduplikat resep.", { variant: "danger" });
+    }
+  };
+
+  const remove = async () => {
+    setConfirmOpen(false);
+
+    try {
+      await deleteRecipeFn({ data: { id: recipe.id } });
+      showToast("Resep dihapus. Riwayat seduhnya tetap tersimpan.");
+      await router.invalidate();
+      void navigate({ to: "/recipes" });
+    } catch (error) {
+      console.error("Gagal menghapus resep:", error);
+      showToast("Gagal menghapus resep.", { variant: "danger" });
+    }
   };
 
   return (
@@ -237,10 +298,7 @@ function RecipeDetailPage() {
             label={recipe.favorite ? "Hapus dari favorit" : "Simpan ke favorit"}
             variant={recipe.favorite ? "accent" : "surface"}
             icon={<Heart size={19} weight={recipe.favorite ? "fill" : "regular"} />}
-            onClick={() => {
-              toggleFavorite(recipe.id);
-              showToast(recipe.favorite ? "Dihapus dari favorit" : "Disimpan ke favorit");
-            }}
+            onClick={() => void toggleFavorite()}
           />
         }
       />
@@ -251,16 +309,15 @@ function RecipeDetailPage() {
               <MethodIcon method={recipe.method} size={15} />
               {method.label}
             </span>
-            <Chip size="sm" tone="brand">
-              {recipe.roast}
-            </Chip>
             <Chip size="sm">{recipe.grind}</Chip>
           </div>
           <h1 {...stylex.props(styles.title)}>{recipe.name}</h1>
-          <span {...stylex.props(styles.beanRow)}>
-            <Coffee size={15} aria-hidden="true" />
-            {recipe.bean} · {recipe.origin}
-          </span>
+          {recipe.bean || recipe.origin ? (
+            <span {...stylex.props(styles.beanRow)}>
+              <Coffee size={15} aria-hidden="true" />
+              {[recipe.bean, recipe.origin].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
           <p {...stylex.props(styles.description)}>{recipe.description}</p>
           <div {...stylex.props(styles.notes)}>
             {recipe.notes.map((note) => (
@@ -356,8 +413,49 @@ function RecipeDetailPage() {
               Edit resep
             </Button>
           </div>
+          <div {...stylex.props(styles.actionHalf)}>
+            <Button
+              fullWidth
+              variant="destructive"
+              size="sm"
+              leadingIcon={<Trash size={16} />}
+              onClick={() => setConfirmOpen(true)}
+            >
+              Hapus
+            </Button>
+          </div>
         </div>
       </div>
+
+      <BottomSheet
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="Hapus resep?"
+        description={`"${recipe.name}" akan dihapus dari koleksi. Riwayat seduh yang sudah tercatat tetap aman.`}
+        footer={
+          <div {...stylex.props(styles.actionRow)}>
+            <div {...stylex.props(styles.actionHalf)}>
+              <Button fullWidth variant="secondary" onClick={() => setConfirmOpen(false)}>
+                Batal
+              </Button>
+            </div>
+            <div {...stylex.props(styles.actionHalf)}>
+              <Button
+                fullWidth
+                variant="destructive"
+                leadingIcon={<Trash size={16} />}
+                onClick={remove}
+              >
+                Hapus
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <p {...stylex.props(styles.sheetBody)}>
+          {recipe.name} · {method.label} · {formatRatio(recipe.ratio)}
+        </p>
+      </BottomSheet>
     </AppShell>
   );
 }

@@ -15,7 +15,7 @@
     "suspicious": "warn"
   },
   "rules": {
-    "no-unused-vars": "error",
+    "no-unused-vars": ["error", { "ignoreRestSiblings": true }],
     "import/no-unassigned-import": "allow",
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",

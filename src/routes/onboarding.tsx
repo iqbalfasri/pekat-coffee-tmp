@@ -237,23 +237,6 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: space.sm,
   },
-  floatingRating: {
-    position: "absolute",
-    right: "-12px",
-    bottom: "-18px",
-    display: "flex",
-    alignItems: "center",
-    gap: "7px",
-    paddingBlock: "10px",
-    paddingInline: space.md,
-    borderRadius: radius.full,
-    backgroundColor: colors.accent,
-    color: colors.onAccent,
-    boxShadow: shadows.md,
-    fontFamily: fonts.display,
-    fontSize: fontSizes.body,
-    fontWeight: fontWeights.bold,
-  },
   copy: {
     display: "flex",
     flexDirection: "column",
@@ -393,10 +376,6 @@ function OnboardingPage() {
                         </Chip>
                       </div>
                     </div>
-                    <span {...stylex.props(styles.floatingRating)}>
-                      <Sparkle size={16} />
-                      4.8
-                    </span>
                   </div>
                 ) : null}
               </div>
@@ -407,10 +386,15 @@ function OnboardingPage() {
               </div>
             </div>
 
-            <div {...stylex.props(styles.dots)} aria-label="Langkah onboarding">
+            <div
+              role="group"
+              aria-label={`Langkah ${index + 1} dari ${SLIDES.length}`}
+              {...stylex.props(styles.dots)}
+            >
               {SLIDES.map((item, dotIndex) => (
                 <span
                   key={item.title}
+                  aria-hidden="true"
                   {...stylex.props(styles.dot, dotIndex === index && styles.dotActive)}
                 />
               ))}
@@ -448,7 +432,7 @@ function OnboardingPage() {
 
           <div {...stylex.props(styles.safety)}>
             <Sparkle size={12} weight="bold" aria-hidden="true" />
-            Tanpa akun. Data tersimpan di perangkatmu.
+            Siap seduh kapan saja.
           </div>
         </div>
       </Screen>

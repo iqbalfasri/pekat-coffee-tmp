@@ -25,11 +25,7 @@ const config = defineConfig({
         "#/*": [path.join(rootDir, "src/*")],
       },
     }),
-    tanstackStart({
-      spa: {
-        enabled: true,
-      },
-    }),
+    tanstackStart(),
     viteReact(),
   ],
 });

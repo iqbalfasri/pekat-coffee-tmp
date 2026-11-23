@@ -1,4 +1,5 @@
-export type BrewMethodId = "v60" | "aeropress" | "french-press" | "moka-pot" | "cold-brew";
+// Bawaan memakai id di data/methods; pengguna bisa menambah id kustom saat runtime.
+export type BrewMethodId = string;
 
 export type RoastLevel = "Light" | "Medium-Light" | "Medium" | "Medium-Dark" | "Dark";
 
@@ -19,6 +20,7 @@ export interface Recipe {
   method: BrewMethodId;
   description: string;
   bean: string;
+  beanId?: string | null;
   origin: string;
   roast: RoastLevel;
   coffeeG: number;
@@ -43,6 +45,8 @@ export interface MethodMeta {
   defaultGrind: string;
   description: string;
 }
+
+export type MethodDraft = Omit<MethodMeta, "id" | "shortLabel">;
 
 export interface TastingProfile {
   acidity: number;

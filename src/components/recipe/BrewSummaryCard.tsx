@@ -2,9 +2,10 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
-import { METHODS } from "#/data/methods";
+import { resolveMethod } from "#/data/methods";
 import { formatRatio, formatTimer, formatVolume, formatWeight } from "#/lib/format";
 import type { Recipe, UnitPreference } from "#/lib/types";
+import { useAppStore } from "#/providers/AppStoreProvider";
 import {
   colors,
   fonts,
@@ -144,7 +145,8 @@ export function BrewSummaryCard({
   label = "Ringkasan seduhan",
   footer,
 }: BrewSummaryCardProps) {
-  const method = METHODS[recipe.method];
+  const { methodMap } = useAppStore();
+  const method = resolveMethod(methodMap, recipe.method);
   const weight = formatWeight(coffeeG, unit);
   const volume = formatVolume(waterMl, unit);
 
