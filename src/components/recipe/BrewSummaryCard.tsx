@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { resolveMethod } from "#/data/methods";
+import { ICON_SIZE } from "#/lib/constant";
 import { formatRatio, formatTimer, formatVolume, formatWeight } from "#/lib/format";
 import type { Recipe, UnitPreference } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   fonts,
@@ -14,6 +16,7 @@ import {
   letterSpacings,
   lineHeights,
   radius,
+  shadows,
   space,
 } from "#/styles/tokens.stylex";
 
@@ -36,7 +39,7 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: colors.border,
     borderRadius: radius.xl,
-    boxShadow: "0 1px 2px rgba(43, 42, 32, 0.06)",
+    boxShadow: shadows.xs,
   },
   top: {
     display: "flex",
@@ -151,16 +154,16 @@ export function BrewSummaryCard({
   const volume = formatVolume(waterMl, unit);
 
   return (
-    <section {...stylex.props(styles.root)}>
+    <section {...stylex.props(styles.root, glass.panel)}>
       <div {...stylex.props(styles.top)}>
         <span {...stylex.props(styles.icon)}>
-          <MethodIcon method={recipe.method} size={22} />
+          <MethodIcon method={recipe.method} size={ICON_SIZE.xl} />
         </span>
         <div {...stylex.props(styles.copy)}>
           <span {...stylex.props(styles.label)}>{label}</span>
           <span {...stylex.props(styles.name)}>{recipe.name}</span>
           <span {...stylex.props(styles.meta)}>
-            {method.label} · {recipe.bean}
+            {[method.label, recipe.bean].filter(Boolean).join(" · ")}
           </span>
         </div>
       </div>

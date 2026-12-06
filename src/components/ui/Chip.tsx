@@ -33,7 +33,7 @@ const styles = stylex.create({
     flexShrink: 0,
     borderWidth: 1,
     borderStyle: "solid",
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
     fontFamily: fonts.ui,
     fontWeight: fontWeights.medium,
     lineHeight: 1,
@@ -57,7 +57,8 @@ const styles = stylex.create({
     ":active": { transform: "scale(0.97)" },
   },
   neutral: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glass,
+    backdropFilter: "blur(12px) saturate(1.04)",
     borderColor: colors.border,
     color: colors.textSecondary,
     ":hover": {

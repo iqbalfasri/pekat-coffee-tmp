@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { colors, sizes } from "#/styles/tokens.stylex";
+import { colors, homeColors, shadows, sizes } from "#/styles/tokens.stylex";
 
 import { BottomNav } from "./BottomNav";
 
@@ -27,6 +27,8 @@ const styles = stylex.create({
     marginInline: "auto",
     overflowX: "clip",
     backgroundColor: colors.canvas,
+    backgroundImage: `linear-gradient(${homeColors.gridLine} 1px, transparent 1px), linear-gradient(90deg, ${homeColors.gridLine} 1px, transparent 1px)`,
+    backgroundSize: "24px 24px",
   },
   focus: {
     backgroundColor: colors.focusCanvas,
@@ -42,7 +44,7 @@ const styles = stylex.create({
       borderInlineWidth: 1,
       borderInlineStyle: "solid",
       borderInlineColor: colors.border,
-      boxShadow: "0 24px 80px rgba(43, 42, 32, 0.1)",
+      boxShadow: shadows.lg,
     },
   },
 });

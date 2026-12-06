@@ -42,29 +42,29 @@ export async function getMethodBySlug(slug: string) {
   return row ?? null;
 }
 
-export async function createMethod(input: MethodInput) {
+export async function createMethod(input: MethodInput & { userId?: string | null }) {
   const [row] = await db.insert(method).values(input).onConflictDoNothing().returning();
 
   return row ?? null;
 }
 
-export async function updateMethod(id: string, updateData: MethodUpdate) {
+export async function updateMethod(id: string, updateData: MethodUpdate, userId: string) {
   const [row] = await db
     .update(method)
     .set(updateData)
-    .where(and(eq(method.id, id), alive))
+    .where(and(eq(method.id, id), eq(method.userId, userId), alive))
     .returning();
 
   return row ?? null;
 }
 
-export async function softDeleteMethod(id: string) {
+export async function softDeleteMethod(id: string, userId: string) {
   const [row] = await db
     .update(method)
     .set({
       deletedAt: new Date(),
     })
-    .where(and(eq(method.id, id), alive))
+    .where(and(eq(method.id, id), eq(method.userId, userId), alive))
     .returning();
 
   return row ?? null;

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   duration,
@@ -47,7 +48,7 @@ const styles = stylex.create({
     stroke: colors.focusAccent,
     strokeWidth: 8,
     strokeLinecap: "round",
-    filter: "drop-shadow(0 0 10px rgba(194, 197, 170, 0.32))",
+    filter: "drop-shadow(0 0 10px rgba(253, 238, 140, 0.32))",
     transitionProperty: "stroke-dashoffset",
     transitionDuration: duration.progress,
     transitionTimingFunction: "linear",
@@ -135,7 +136,9 @@ export function TimerRing({
           <>
             <span {...stylex.props(styles.overline)}>Sisa waktu</span>
             <span {...stylex.props(styles.time, isLong && styles.timeLong)}>{timeLabel}</span>
-            {stepLabel ? <span {...stylex.props(styles.step)}>{stepLabel}</span> : null}
+            {stepLabel ? (
+              <span {...stylex.props(styles.step, glass.control)}>{stepLabel}</span>
+            ) : null}
           </>
         )}
       </div>

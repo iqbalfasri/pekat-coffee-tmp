@@ -7,6 +7,8 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import { Link, useLocation } from "@tanstack/react-router";
 
+import { ICON_SIZE } from "#/lib/constant";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   duration,
@@ -14,6 +16,7 @@ import {
   fontSizes,
   fontWeights,
   radius,
+  shadows,
   sizes,
   zIndex,
 } from "#/styles/tokens.stylex";
@@ -41,7 +44,7 @@ const styles = stylex.create({
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: colors.border,
-    boxShadow: "0 -8px 28px rgba(43, 42, 32, 0.08)",
+    boxShadow: shadows.md,
   },
   item: {
     flex: 1,
@@ -88,7 +91,7 @@ export function BottomNav() {
   const location = useLocation();
 
   return (
-    <nav {...stylex.props(styles.nav)} aria-label="Navigasi utama">
+    <nav {...stylex.props(styles.nav, glass.strong)} aria-label="Navigasi utama">
       {ITEMS.map((item) => {
         const active = item.exact
           ? location.pathname === item.to
@@ -103,7 +106,11 @@ export function BottomNav() {
             {...stylex.props(styles.item, active && styles.itemActive)}
           >
             <span {...stylex.props(styles.iconWrap, active && styles.iconWrapActive)}>
-              <Icon size={21} weight={active ? "bold" : "regular"} aria-hidden="true" />
+              <Icon
+                size={ICON_SIZE.lgPlus}
+                weight={active ? "bold" : "regular"}
+                aria-hidden="true"
+              />
             </span>
             <span {...stylex.props(styles.label, active && styles.labelActive)}>{item.label}</span>
           </Link>

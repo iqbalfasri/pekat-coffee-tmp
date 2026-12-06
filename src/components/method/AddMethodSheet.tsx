@@ -1,13 +1,16 @@
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { PlusIcon as Plus } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 
-import { BottomSheet } from "#/components/ui/BottomSheet";
-import { Button } from "#/components/ui/Button";
 import { Chip } from "#/components/ui/Chip";
 import { NumberField } from "#/components/ui/NumberField";
-import { TextArea, TextField } from "#/components/ui/TextField";
 import { GRIND_OPTIONS } from "#/lib/brew";
+import { ICON_SIZE } from "#/lib/constant";
 import { formatRatio, formatVolume, waterFor } from "#/lib/format";
 import type { MethodMeta } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
@@ -125,34 +128,34 @@ function AddMethodSheetContent({ onClose, onCreated }: Omit<AddMethodSheetProps,
 
   return (
     <BottomSheet
-      open
-      onClose={onClose}
-      title="Tambah metode"
-      description="Metode baru langsung muncul di kalkulator dan editor resep."
-      footer={
-        <Button fullWidth size="lg" leadingIcon={<Plus size={18} weight="bold" />} onClick={submit}>
-          Simpan metode
-        </Button>
-      }
+      isOpen
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      label="Tambah metode"
+      purpose="form"
     >
       <div {...stylex.props(styles.form)}>
-        <TextField
+        <Heading level={2}>Tambah metode</Heading>
+        <p {...stylex.props(styles.fieldLabel)}>
+          Metode baru langsung muncul di kalkulator dan editor resep.
+        </p>
+        <TextInput
           label="Nama metode"
           placeholder="Contoh: Chemex, Kalita, Vietnam Phin"
           value={label}
-          onChange={(event) => {
-            setLabel(event.target.value);
+          onChange={(value) => {
+            setLabel(value.slice(0, 40));
             if (labelError) setLabelError(null);
           }}
-          error={labelError ?? undefined}
-          maxLength={40}
+          status={labelError ? { type: "error", message: labelError } : undefined}
         />
 
         <TextArea
           label="Deskripsi"
           placeholder="Ciri khas seduhan atau catatan alat."
           value={description}
-          onChange={(event) => setDescription(event.target.value)}
+          onChange={(value) => setDescription(value)}
         />
 
         <NumberField
@@ -207,6 +210,15 @@ function AddMethodSheetContent({ onClose, onCreated }: Omit<AddMethodSheetProps,
             {formatVolume(waterFor(coffeeG, ratio), settings.unit)}
           </span>
         </div>
+
+        <Button
+          variant="primary"
+          width="100%"
+          size="lg"
+          icon={<Plus size={ICON_SIZE.md} weight="bold" />}
+          label="Simpan metode"
+          onClick={submit}
+        />
       </div>
     </BottomSheet>
   );

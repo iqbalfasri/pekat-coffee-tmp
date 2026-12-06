@@ -1,207 +1,126 @@
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { HeartIcon as Heart } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
-import { Chip } from "#/components/ui/Chip";
-import { IconButton } from "#/components/ui/IconButton";
 import { resolveMethod } from "#/data/methods";
+import { ICON_SIZE } from "#/lib/constant";
 import { formatDurationCompact, formatRatio, formatVolume, formatWeight } from "#/lib/format";
 import type { Recipe } from "#/lib/types";
 import type { UnitPreference } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
-import {
-  colors,
-  duration,
-  fonts,
-  fontSizes,
-  fontWeights,
-  letterSpacings,
-  lineHeights,
-  radius,
-  shadows,
-  space,
-} from "#/styles/tokens.stylex";
+import { colors, fonts, fontSizes, fontWeights, lineHeights, space } from "#/styles/tokens.stylex";
+
+const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
 interface RecipeCardProps {
   recipe: Recipe;
   unit: UnitPreference;
-  compact?: boolean;
   onToggleFavorite?: () => void;
 }
 
 const styles = stylex.create({
-  card: {
+  row: {
     position: "relative",
-    display: "flex",
-    flexDirection: "column",
-    padding: space.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    borderRadius: radius.xl,
-    boxShadow: shadows.xs,
-    transitionProperty: "border-color, transform, box-shadow",
-    transitionDuration: duration.base,
-    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
-    ":hover": {
-      borderColor: colors.borderStrong,
-      boxShadow: shadows.sm,
-      transform: "translateY(-1px)",
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: colors.border,
+    ":last-child": {
+      borderBottomWidth: 0,
     },
   },
-  compact: {
-    width: "272px",
-    flexShrink: 0,
-  },
   link: {
-    display: "flex",
-    flexDirection: "column",
-    minWidth: 0,
-    paddingRight: "38px",
-  },
-  top: {
-    display: "flex",
+    display: "grid",
+    gridTemplateColumns: "24px minmax(0, 1fr) auto",
     alignItems: "center",
-    gap: space.sm,
-    marginBottom: space.md,
+    columnGap: space.md,
+    paddingBlock: "10px",
+    paddingRight: "44px",
   },
-  methodIcon: {
+  icon: {
     display: "grid",
     placeItems: "center",
-    width: "36px",
-    height: "36px",
-    flexShrink: 0,
-    borderRadius: radius.sm,
-    backgroundColor: colors.brandSoft,
-    color: colors.brand,
+    color: colors.textPrimary,
   },
-  method: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.caption,
-    fontWeight: fontWeights.semibold,
-    letterSpacing: letterSpacings.overline,
-    textTransform: "uppercase",
-    color: colors.textMuted,
-  },
-  favorite: {
-    position: "absolute",
-    top: "12px",
-    right: "12px",
-    zIndex: 1,
+  content: {
+    minWidth: 0,
   },
   title: {
-    marginBottom: space.xxs,
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
     fontFamily: fonts.ui,
     fontSize: fontSizes.bodyLg,
     fontWeight: fontWeights.semibold,
     lineHeight: lineHeights.heading,
-    letterSpacing: "-0.01em",
     color: colors.textPrimary,
   },
-  bean: {
-    marginBottom: space.sm,
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.bodySm,
-    lineHeight: lineHeights.body,
-    color: colors.textMuted,
-  },
-  description: {
-    display: "-webkit-box",
+  meta: {
+    display: "block",
     overflow: "hidden",
-    WebkitBoxOrient: "vertical",
-    WebkitLineClamp: 2,
+    marginTop: "1px",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
     fontFamily: fonts.ui,
-    fontSize: fontSizes.bodySm,
-    lineHeight: lineHeights.body,
-    color: colors.textSecondary,
+    fontSize: fontSizes.caption,
+    lineHeight: lineHeights.snug,
+    color: colors.textMuted,
+    fontVariantNumeric: "tabular-nums",
   },
-  notes: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "6px",
-    marginTop: space.md,
-  },
-  metrics: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "6px",
-    marginTop: space.md,
-    paddingTop: space.md,
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-  },
-  metric: {
-    fontFamily: fonts.display,
-    fontSize: fontSizes.bodySm,
+  time: {
+    flexShrink: 0,
+    fontFamily: MONO,
+    fontSize: fontSizes.caption,
     fontWeight: fontWeights.semibold,
     color: colors.textPrimary,
     fontVariantNumeric: "tabular-nums",
   },
-  separator: {
-    width: "3px",
-    height: "3px",
-    borderRadius: radius.full,
-    backgroundColor: colors.borderStrong,
+  favorite: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 0,
+    zIndex: 1,
+    display: "grid",
+    placeItems: "center",
+    width: "44px",
   },
 });
 
-export function RecipeCard({ recipe, unit, compact = false, onToggleFavorite }: RecipeCardProps) {
+export function RecipeCard({ recipe, unit, onToggleFavorite }: RecipeCardProps) {
   const { methodMap } = useAppStore();
   const method = resolveMethod(methodMap, recipe.method);
 
   return (
-    <article {...stylex.props(styles.card, compact && styles.compact)}>
+    <article {...stylex.props(styles.row)}>
       {onToggleFavorite ? (
         <div {...stylex.props(styles.favorite)}>
           <IconButton
-            size="sm"
             label={
               recipe.favorite
                 ? `Hapus ${recipe.name} dari favorit`
                 : `Simpan ${recipe.name} ke favorit`
             }
-            variant={recipe.favorite ? "accent" : "ghost"}
-            icon={<Heart size={17} weight={recipe.favorite ? "fill" : "regular"} />}
+            variant={recipe.favorite ? "primary" : "ghost"}
+            icon={<Heart size={ICON_SIZE.smPlus} weight={recipe.favorite ? "fill" : "regular"} />}
             onClick={onToggleFavorite}
           />
         </div>
       ) : null}
       <Link to="/recipes/$recipeId" params={{ recipeId: recipe.id }} {...stylex.props(styles.link)}>
-        <div {...stylex.props(styles.top)}>
-          <span {...stylex.props(styles.methodIcon)}>
-            <MethodIcon method={recipe.method} size={20} />
+        <span {...stylex.props(styles.icon)} aria-hidden="true">
+          <MethodIcon method={recipe.method} size={ICON_SIZE.xl} />
+        </span>
+        <span {...stylex.props(styles.content)}>
+          <span {...stylex.props(styles.title)}>{recipe.name}</span>
+          <span {...stylex.props(styles.meta)}>
+            {method.label} · {formatWeight(recipe.coffeeG, unit)} ·{" "}
+            {formatVolume(recipe.waterMl, unit)} · {formatRatio(recipe.ratio)}
           </span>
-          <span {...stylex.props(styles.method)}>{method.label}</span>
-        </div>
-        <h3 {...stylex.props(styles.title)}>{recipe.name}</h3>
-        {recipe.bean || recipe.origin ? (
-          <p {...stylex.props(styles.bean)}>
-            {[recipe.bean, recipe.origin].filter(Boolean).join(" · ")}
-          </p>
-        ) : null}
-        {!compact ? <p {...stylex.props(styles.description)}>{recipe.description}</p> : null}
-        {!compact ? (
-          <div {...stylex.props(styles.notes)}>
-            {recipe.notes.slice(0, 3).map((note) => (
-              <Chip key={note} size="sm" tone="brand">
-                {note}
-              </Chip>
-            ))}
-          </div>
-        ) : null}
-        <div {...stylex.props(styles.metrics)}>
-          <span {...stylex.props(styles.metric)}>{formatWeight(recipe.coffeeG, unit)}</span>
-          <span {...stylex.props(styles.separator)} aria-hidden="true" />
-          <span {...stylex.props(styles.metric)}>{formatVolume(recipe.waterMl, unit)}</span>
-          <span {...stylex.props(styles.separator)} aria-hidden="true" />
-          <span {...stylex.props(styles.metric)}>{formatRatio(recipe.ratio)}</span>
-          <span {...stylex.props(styles.separator)} aria-hidden="true" />
-          <span {...stylex.props(styles.metric)}>{formatDurationCompact(recipe.totalSec)}</span>
-        </div>
+        </span>
+        <span {...stylex.props(styles.time)}>{formatDurationCompact(recipe.totalSec)}</span>
       </Link>
     </article>
   );

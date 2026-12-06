@@ -1,3 +1,9 @@
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Slider } from "@astryxdesign/core/Slider";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import {
   ClockIcon as Clock,
   CoffeeIcon as Coffee,
@@ -8,26 +14,26 @@ import * as stylex from "@stylexjs/stylex";
 import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
+import { BeanPicker } from "#/components/bean/BeanPicker";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { BackHeader } from "#/components/layout/TopBar";
 import { BrewSummaryCard } from "#/components/recipe/BrewSummaryCard";
-import { Button } from "#/components/ui/Button";
-import { Card } from "#/components/ui/Card";
 import { Chip } from "#/components/ui/Chip";
-import { EmptyState } from "#/components/ui/EmptyState";
 import { RatingStars } from "#/components/ui/RatingStars";
-import { Slider } from "#/components/ui/Slider";
-import { TextField } from "#/components/ui/TextField";
-import { TextArea } from "#/components/ui/TextField";
+import { SectionHeader } from "#/components/ui/SectionHeader";
 import { createBrewFn } from "#/functions/brew.functions";
+import { useToggleFavorite } from "#/hooks/useToggleFavorite";
 import { GRIND_OPTIONS, snapshotRecipe, withQuickBrew } from "#/lib/brew";
+import { ICON_SIZE } from "#/lib/constant";
+import type { BeanRow } from "#/lib/contract/bean";
 import { formatDurationLong, formatTimer, parseTimeInput } from "#/lib/format";
 import { toRecipe } from "#/lib/recipe";
 import type { Recipe, TastingProfile } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useAuth } from "#/providers/AuthProvider";
 import { useToast } from "#/providers/ToastProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   fonts,
@@ -35,6 +41,7 @@ import {
   fontWeights,
   letterSpacings,
   lineHeights,
+  shadows,
   space,
   zIndex,
 } from "#/styles/tokens.stylex";
@@ -48,6 +55,8 @@ export const Route = createFileRoute("/brew/$recipeId/result")({
       dose: Number.isFinite(dose) && dose > 0 ? dose : undefined,
       ratio: Number.isFinite(ratio) && ratio > 0 ? ratio : undefined,
       elapsed: Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined,
+      beanId: typeof search.beanId === "string" && search.beanId ? search.beanId : undefined,
+      bean: typeof search.bean === "string" && search.bean ? search.bean : undefined,
     };
   },
   component: BrewResultPage,
@@ -201,7 +210,7 @@ const styles = stylex.create({
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: colors.border,
-    boxShadow: "0 -12px 36px rgba(43, 42, 32, 0.09)",
+    boxShadow: shadows.lg,
   },
   saveHint: {
     display: "flex",
@@ -226,13 +235,15 @@ function BrewResultPage() {
       <AppShell nav={false}>
         <BackHeader backTo="/recipes" title="Catat hasil" />
         <EmptyState
-          icon={<Coffee size={28} />}
+          icon={<Coffee size={ICON_SIZE["3xl"]} />}
           title="Resep tidak ditemukan"
           description="Hasil seduhan membutuhkan resep yang valid untuk dibandingkan."
-          action={
-            <Button variant="secondary" onClick={() => void navigate({ to: "/recipes" })}>
-              Kembali ke resep
-            </Button>
+          actions={
+            <Button
+              variant="secondary"
+              label="Kembali ke resep"
+              onClick={() => void navigate({ to: "/recipes" })}
+            />
           }
         />
       </AppShell>
@@ -245,7 +256,8 @@ function BrewResultPage() {
 function ResultForm({ recipe }: { recipe: Recipe }) {
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const { settings, toggleFavorite } = useAppStore();
+  const { settings } = useAppStore();
+  const toggleFavoriteByRecipe = useToggleFavorite();
   const { session, ready, openAuth } = useAuth();
   const { showToast } = useToast();
   const activeRecipe = useMemo(() => {
@@ -256,6 +268,9 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
   }, [recipe, search.dose, search.ratio]);
 
   const initialTime = search.elapsed ?? activeRecipe.totalSec;
+  const [beanChoice, setBeanChoice] = useState<{ recipeId: string; bean: BeanRow | null } | null>(
+    null,
+  );
   const [rating, setRating] = useState(0);
   const [tasting, setTasting] = useState<TastingProfile>({
     acidity: 3,
@@ -270,6 +285,17 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
   const [quickNotes, setQuickNotes] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const hasBeanChoice = beanChoice?.recipeId === activeRecipe.id;
+  const selectedBean = hasBeanChoice ? beanChoice.bean : null;
+  const sessionRecipe: Recipe = {
+    ...activeRecipe,
+    bean: hasBeanChoice ? (selectedBean?.name ?? "") : (search.bean ?? ""),
+    beanId: hasBeanChoice ? (selectedBean?.id ?? null) : (search.beanId ?? null),
+    origin: selectedBean?.origin ?? "",
+  };
+  const updateSelectedBean = (bean: BeanRow | null) => {
+    setBeanChoice({ recipeId: activeRecipe.id, bean });
+  };
 
   const toggleQuickNote = (note: string) => {
     setQuickNotes((current) =>
@@ -314,7 +340,7 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
       recipeId: activeRecipe.id,
       recipeName: activeRecipe.name,
       method: activeRecipe.method,
-      bean: activeRecipe.bean,
+      bean: sessionRecipe.bean,
       coffeeG: activeRecipe.coffeeG,
       waterMl: activeRecipe.waterMl,
       ratio: activeRecipe.ratio,
@@ -327,7 +353,7 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
       rating,
       tasting,
       notes: combinedNotes.join(" · "),
-      recipeSnapshot: snapshotRecipe(activeRecipe),
+      recipeSnapshot: snapshotRecipe(sessionRecipe),
     };
 
     setSaving(true);
@@ -341,6 +367,14 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const toggleFavorite = () => {
+    if (!session) {
+      openAuth();
+      return;
+    }
+    void toggleFavoriteByRecipe(activeRecipe);
   };
 
   return (
@@ -364,7 +398,7 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
         </section>
 
         <BrewSummaryCard
-          recipe={activeRecipe}
+          recipe={sessionRecipe}
           coffeeG={activeRecipe.coffeeG}
           waterMl={activeRecipe.waterMl}
           ratio={activeRecipe.ratio}
@@ -374,7 +408,21 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
         />
 
         <section {...stylex.props(styles.section)}>
-          <Card padding="lg">
+          <SectionHeader
+            title="Bean sesi ini"
+            subtitle="Catat biji yang kamu seduh. Bisa diisi sekarang kalau tadi terlewat."
+          />
+          <BeanPicker
+            key={activeRecipe.id}
+            selected={selectedBean}
+            onChange={updateSelectedBean}
+            initialBeanId={search.beanId}
+            initialBeanName={search.bean}
+          />
+        </section>
+
+        <section {...stylex.props(styles.section)}>
+          <Card padding={5}>
             <div {...stylex.props(styles.ratingCard)}>
               <span {...stylex.props(styles.ratingLabel)}>Rating keseluruhan</span>
               <RatingStars value={rating} onChange={setRating} size="lg" showValue={false} />
@@ -389,7 +437,7 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
         </section>
 
         <section {...stylex.props(styles.section)}>
-          <Card padding="lg">
+          <Card padding={5}>
             <div {...stylex.props(styles.cardHeader)}>
               <div>
                 <div {...stylex.props(styles.cardTitle)}>Profil rasa</div>
@@ -399,30 +447,48 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
             <div {...stylex.props(styles.tastingList)}>
               <Slider
                 label="Keasaman"
+                min={1}
+                max={5}
                 value={tasting.acidity}
-                onChange={(value) => setTasting((current) => ({ ...current, acidity: value }))}
+                valueDisplay="text"
+                onChange={(value: number) =>
+                  setTasting((current) => ({ ...current, acidity: value }))
+                }
               />
               <Slider
                 label="Body"
+                min={1}
+                max={5}
                 value={tasting.body}
-                onChange={(value) => setTasting((current) => ({ ...current, body: value }))}
+                valueDisplay="text"
+                onChange={(value: number) => setTasting((current) => ({ ...current, body: value }))}
               />
               <Slider
                 label="Rasa manis"
+                min={1}
+                max={5}
                 value={tasting.sweetness}
-                onChange={(value) => setTasting((current) => ({ ...current, sweetness: value }))}
+                valueDisplay="text"
+                onChange={(value: number) =>
+                  setTasting((current) => ({ ...current, sweetness: value }))
+                }
               />
               <Slider
                 label="Kepahitan"
+                min={1}
+                max={5}
                 value={tasting.bitterness}
-                onChange={(value) => setTasting((current) => ({ ...current, bitterness: value }))}
+                valueDisplay="text"
+                onChange={(value: number) =>
+                  setTasting((current) => ({ ...current, bitterness: value }))
+                }
               />
             </div>
           </Card>
         </section>
 
         <section {...stylex.props(styles.section)}>
-          <Card padding="lg">
+          <Card padding={5}>
             <div {...stylex.props(styles.cardHeader)}>
               <div>
                 <div {...stylex.props(styles.cardTitle)}>Detail aktual</div>
@@ -447,20 +513,20 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
               </div>
 
               <div>
-                <TextField
+                <TextInput
                   label="Waktu seduh aktual"
                   value={timeText}
                   inputMode="numeric"
-                  leadingIcon={<Clock size={17} />}
-                  onChange={(event) => {
-                    setTimeText(event.target.value);
+                  startIcon={<Clock size={ICON_SIZE.smPlus} />}
+                  onChange={(value) => {
+                    setTimeText(value);
                     if (timeError) setTimeError("");
                   }}
                   onBlur={commitTime}
-                  error={timeError}
+                  status={timeError ? { type: "error", message: timeError } : undefined}
                 />
                 <span {...stylex.props(styles.compareHint)}>
-                  <Clock size={13} aria-hidden="true" />
+                  <Clock size={ICON_SIZE.tiny} aria-hidden="true" />
                   Resep: {formatDurationLong(activeRecipe.totalSec)}
                 </span>
               </div>
@@ -469,7 +535,7 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
         </section>
 
         <section {...stylex.props(styles.section)}>
-          <Card padding="lg">
+          <Card padding={5}>
             <div {...stylex.props(styles.cardHeader)}>
               <div>
                 <div {...stylex.props(styles.cardTitle)}>Catatan rasa</div>
@@ -479,10 +545,11 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
               </div>
             </div>
             <TextArea
-              aria-label="Catatan rasa"
+              label="Catatan rasa"
+              isLabelHidden
               placeholder="Contoh: manis madu, aftertaste panjang, sedikit drying di akhir..."
               value={notes}
-              onChange={(event) => setNotes(event.target.value)}
+              onChange={setNotes}
             />
             <div {...stylex.props(styles.noteIdeas)}>
               {NOTE_IDEAS.map((note) => (
@@ -502,30 +569,27 @@ function ResultForm({ recipe }: { recipe: Recipe }) {
         <div {...stylex.props(styles.bottomSpace)} />
       </Screen>
 
-      <div {...stylex.props(styles.actionBar)}>
+      <div {...stylex.props(styles.actionBar, glass.strong)}>
         <Button
-          fullWidth
+          variant="primary"
+          width="100%"
           size="lg"
-          leadingIcon={<FloppyDisk size={18} />}
+          icon={<FloppyDisk size={ICON_SIZE.md} />}
+          isLoading={saving}
+          isDisabled={saving}
+          label={saving ? "Menyimpan..." : "Simpan ke Riwayat"}
           onClick={() => void save()}
-          disabled={saving}
-        >
-          {saving ? "Menyimpan..." : "Simpan ke Riwayat"}
-        </Button>
+        />
         <Button
-          fullWidth
+          width="100%"
           variant="ghost"
           size="sm"
-          leadingIcon={<Heart size={16} weight={activeRecipe.favorite ? "fill" : "regular"} />}
-          onClick={() => {
-            toggleFavorite(activeRecipe.id);
-            showToast(activeRecipe.favorite ? "Dihapus dari favorit" : "Resep disimpan ke favorit");
-          }}
-        >
-          {activeRecipe.favorite ? "Hapus dari favorit" : "Simpan sebagai favorit"}
-        </Button>
+          icon={<Heart size={ICON_SIZE.sm} weight={activeRecipe.favorite ? "fill" : "regular"} />}
+          label={activeRecipe.favorite ? "Hapus dari favorit" : "Simpan sebagai favorit"}
+          onClick={() => void toggleFavorite()}
+        />
         <span {...stylex.props(styles.saveHint)}>
-          <FloppyDisk size={12} aria-hidden="true" />
+          <FloppyDisk size={ICON_SIZE.micro} aria-hidden="true" />
           Tersimpan ke akunmu
         </span>
       </div>

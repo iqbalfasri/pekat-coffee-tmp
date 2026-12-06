@@ -1,3 +1,4 @@
+import { Button } from "@astryxdesign/core/Button";
 import {
   ArrowRightIcon as ArrowRight,
   CaretLeftIcon as CaretLeft,
@@ -14,11 +15,12 @@ import { MethodIcon } from "#/components/brand/MethodIcon";
 import { TimerRing } from "#/components/brew/TimerRing";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
-import { Button } from "#/components/ui/Button";
 import { Chip } from "#/components/ui/Chip";
 import { RatingStars } from "#/components/ui/RatingStars";
+import { ICON_SIZE } from "#/lib/constant";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useToast } from "#/providers/ToastProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   duration,
@@ -331,13 +333,15 @@ function OnboardingPage() {
                   <div {...stylex.props(styles.ratioCircle)}>
                     <span {...stylex.props(styles.dashedOrbit)} />
                     <span {...stylex.props(styles.ratioCenter)}>
-                      <Scales size={38} />
+                      <Scales size={ICON_SIZE["5xl"]} />
                     </span>
-                    <span {...stylex.props(styles.floatPill, styles.pillDose)}>
+                    <span {...stylex.props(styles.floatPill, glass.control, styles.pillDose)}>
                       18 g<span {...stylex.props(styles.pillSmall)}>kopi</span>
                     </span>
-                    <span {...stylex.props(styles.floatPill, styles.pillRatio)}>1:15</span>
-                    <span {...stylex.props(styles.floatPill, styles.pillWater)}>
+                    <span {...stylex.props(styles.floatPill, glass.control, styles.pillRatio)}>
+                      1:15
+                    </span>
+                    <span {...stylex.props(styles.floatPill, glass.control, styles.pillWater)}>
                       270 ml
                       <span {...stylex.props(styles.pillSmall)}>air</span>
                     </span>
@@ -345,17 +349,17 @@ function OnboardingPage() {
                 ) : null}
 
                 {index === 1 ? (
-                  <div {...stylex.props(styles.timerCard)}>
+                  <div {...stylex.props(styles.timerCard, glass.panel)}>
                     <TimerRing progress={0.62} timeLabel="2:45" stepLabel="Langkah 3 dari 5" />
                   </div>
                 ) : null}
 
                 {index === 2 ? (
                   <div {...stylex.props(styles.journalWrap)}>
-                    <div {...stylex.props(styles.journalCard)}>
+                    <div {...stylex.props(styles.journalCard, glass.panel)}>
                       <div {...stylex.props(styles.journalTop)}>
                         <span {...stylex.props(styles.journalIcon)}>
-                          <MethodIcon method="v60" size={22} />
+                          <MethodIcon method="v60" size={ICON_SIZE.xl} />
                         </span>
                         <span {...stylex.props(styles.journalCopy)}>
                           <span {...stylex.props(styles.journalName)}>V60 Gayo Cerah</span>
@@ -405,18 +409,18 @@ function OnboardingPage() {
             {index > 0 ? (
               <Button
                 variant="ghost"
-                aria-label="Kembali ke langkah sebelumnya"
+                label="Kembali"
                 onClick={() => setIndex((current) => Math.max(0, current - 1))}
-                leadingIcon={<CaretLeft size={18} />}
-              >
-                Kembali
-              </Button>
+                icon={<CaretLeft size={ICON_SIZE.md} />}
+              />
             ) : null}
             <div {...stylex.props(styles.footerMain)}>
               <Button
-                fullWidth
+                variant="primary"
+                width="100%"
                 size="lg"
-                trailingIcon={<ArrowRight size={18} />}
+                label={isLast ? "Mulai Sekarang" : "Lanjut"}
+                endContent={<ArrowRight size={ICON_SIZE.md} />}
                 onClick={() => {
                   if (isLast) {
                     finish();
@@ -424,14 +428,12 @@ function OnboardingPage() {
                     setIndex((current) => current + 1);
                   }
                 }}
-              >
-                {isLast ? "Mulai Sekarang" : "Lanjut"}
-              </Button>
+              />
             </div>
           </div>
 
           <div {...stylex.props(styles.safety)}>
-            <Sparkle size={12} weight="bold" aria-hidden="true" />
+            <Sparkle size={ICON_SIZE.micro} weight="bold" aria-hidden="true" />
             Siap seduh kapan saja.
           </div>
         </div>

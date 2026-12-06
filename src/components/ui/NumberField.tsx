@@ -1,8 +1,10 @@
 import { MinusIcon as Minus, PlusIcon as Plus } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 
+import { ICON_SIZE } from "#/lib/constant";
 import { clamp } from "#/lib/format";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   duration,
@@ -142,10 +144,12 @@ export function NumberField({
 }: NumberFieldProps) {
   const id = useId();
   const [draft, setDraft] = useState(String(value));
+  const [lastValue, setLastValue] = useState(value);
 
-  useEffect(() => {
+  if (lastValue !== value) {
+    setLastValue(value);
     setDraft(String(value));
-  }, [value]);
+  }
 
   const commit = (next: number) => {
     onChange(clamp(next, min, max));
@@ -167,7 +171,7 @@ export function NumberField({
           {hint ? <span {...stylex.props(styles.valueHint)}>{hint}</span> : null}
         </div>
       ) : null}
-      <div {...stylex.props(styles.field)}>
+      <div {...stylex.props(styles.field, glass.control)}>
         <button
           type="button"
           aria-label="Kurangi"
@@ -175,7 +179,7 @@ export function NumberField({
           disabled={value <= min}
           {...stylex.props(styles.stepper)}
         >
-          <Minus size={18} weight="bold" />
+          <Minus size={ICON_SIZE.md} weight="bold" />
         </button>
         <div {...stylex.props(styles.inputWrap)}>
           <input
@@ -187,8 +191,13 @@ export function NumberField({
               const nextDraft = event.target.value;
               setDraft(nextDraft);
               const parsed = Number(nextDraft);
-              if (nextDraft.trim() !== "" && Number.isFinite(parsed)) {
-                onChange(clamp(parsed, min, max));
+              if (
+                nextDraft.trim() !== "" &&
+                Number.isFinite(parsed) &&
+                parsed >= min &&
+                parsed <= max
+              ) {
+                onChange(parsed);
               }
             }}
             onBlur={() => {
@@ -208,7 +217,7 @@ export function NumberField({
           disabled={value >= max}
           {...stylex.props(styles.stepper)}
         >
-          <Plus size={18} weight="bold" />
+          <Plus size={ICON_SIZE.md} weight="bold" />
         </button>
       </div>
     </div>

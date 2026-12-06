@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   fonts,
@@ -78,7 +79,7 @@ const styles = stylex.create({
 
 export function MetricCard({ label, value, unit, icon, compact = false }: MetricCardProps) {
   return (
-    <div {...stylex.props(styles.root, compact && styles.compact)}>
+    <div {...stylex.props(styles.root, !compact && glass.panel, compact && styles.compact)}>
       <span {...stylex.props(styles.labelRow)}>
         {icon}
         <span {...stylex.props(styles.label)}>{label}</span>

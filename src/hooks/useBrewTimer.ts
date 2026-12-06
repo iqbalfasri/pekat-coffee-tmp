@@ -61,19 +61,6 @@ export function useBrewTimer({
   const previousStepRef = useRef(0);
   const finishNotifiedRef = useRef(false);
 
-  const recipeKey = `${recipe.id}:${recipe.coffeeG}:${recipe.ratio}:${recipe.steps
-    .map((step) => step.durationSec)
-    .join("-")}`;
-
-  useEffect(() => {
-    setStatus("ready");
-    setElapsedMs(0);
-    elapsedRef.current = 0;
-    startedAtRef.current = null;
-    previousStepRef.current = 0;
-    finishNotifiedRef.current = false;
-  }, [recipeKey]);
-
   useEffect(() => {
     if (status !== "running") return;
 

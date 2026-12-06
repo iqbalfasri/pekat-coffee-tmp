@@ -11,7 +11,6 @@ import {
   createRecipe,
   getRecipe,
   getRecipes,
-  getRecipesByMethodSlug,
   softDeleteRecipe,
   updateRecipe,
 } from "#/lib/db/queries/recipe";
@@ -46,42 +45,6 @@ export const getRecipesFn = createServerFn({ method: "GET" }).handler(async () =
     throw new HttpError(500, "Gagal memuat resep");
   }
 });
-
-export const getRecipesByMethodSlugFn = createServerFn({
-  method: "GET",
-})
-  .validator((data: { slug: string }) => {
-    if (!data.slug) {
-      throw new HttpError(400, "Slug metode tidak boleh kosong");
-    }
-    return data;
-  })
-  .handler(async ({ data }: { data: { slug: string } }) => {
-    try {
-      return await getRecipesByMethodSlug(data.slug);
-    } catch (error) {
-      console.error("Gagal memuat resep:", error);
-      throw new HttpError(500, "Gagal memuat resep");
-    }
-  });
-
-export const getRecipeByMethodSlugFn = createServerFn({
-  method: "GET",
-})
-  .validator((data: { slug: string }) => {
-    if (!data.slug) {
-      throw new HttpError(400, "Slug metode tidak boleh kosong");
-    }
-    return data;
-  })
-  .handler(async ({ data }: { data: { slug: string } }) => {
-    try {
-      return await getRecipesByMethodSlug(data.slug);
-    } catch (error) {
-      console.error("Gagal memuat resep:", error);
-      throw new HttpError(500, "Gagal memuat resep");
-    }
-  });
 
 export const getRecipeFn = createServerFn({
   method: "GET",
@@ -134,8 +97,8 @@ export const updateRecipeFn = createServerFn({ method: "POST" })
 
     return { id: input.id, data: parseRecipeUpdate(input.data) };
   })
-  .handler(async ({ data }: { data: { id: string; data: RecipeUpdate } }) => {
-    const updated = await updateRecipe(data.id, data.data);
+  .handler(async ({ data, context }) => {
+    const updated = await updateRecipe(data.id, data.data, context.session.user.id);
     if (!updated) {
       throw new HttpError(404, "Resep tidak ditemukan");
     }
@@ -151,8 +114,8 @@ export const deleteRecipeFn = createServerFn({ method: "POST" })
     }
     return data;
   })
-  .handler(async ({ data }: { data: { id: string } }) => {
-    const deleted = await softDeleteRecipe(data.id);
+  .handler(async ({ data, context }) => {
+    const deleted = await softDeleteRecipe(data.id, context.session.user.id);
     if (!deleted) {
       throw new HttpError(404, "Resep tidak ditemukan");
     }

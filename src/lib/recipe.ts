@@ -74,7 +74,7 @@ export function toRecipeInput(recipe: Recipe, methodId: string): RecipeInput {
     name: recipe.name,
     shortName: recipe.name,
     description: recipe.description,
-    beanId: recipe.beanId ?? null,
+    beanId: null,
     ratio: recipe.ratio,
     defaultCoffeeG: recipe.coffeeG,
     defaultWaterMl: recipe.waterMl,

@@ -12,3 +12,6 @@ dist/
 .idea/
 local.db
 local.db-*
+.impeccable
+.tmp-shots
+.commandcode
