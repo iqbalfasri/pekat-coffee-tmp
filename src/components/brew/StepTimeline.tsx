@@ -1,6 +1,7 @@
 import { CheckIcon as Check } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 
+import { ICON_SIZE } from "#/lib/constant";
 import { formatDurationCompact, formatVolume } from "#/lib/format";
 import type { BrewStep } from "#/lib/types";
 import type { UnitPreference } from "#/lib/types";
@@ -121,7 +122,11 @@ export function StepTimeline({ steps, unit, activeIndex }: StepTimelineProps) {
                   isDone && styles.dotDone,
                 )}
               >
-                {isDone ? <Check size={14} weight="bold" aria-hidden="true" /> : index + 1}
+                {isDone ? (
+                  <Check size={ICON_SIZE.xs} weight="bold" aria-hidden="true" />
+                ) : (
+                  index + 1
+                )}
               </span>
               {!isLast ? <span {...stylex.props(styles.line)} /> : null}
             </div>

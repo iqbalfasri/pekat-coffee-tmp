@@ -1,100 +1,158 @@
-@import "@fontsource-variable/inter/index.css";
-@import "@fontsource-variable/space-grotesk/index.css";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
 
-@layer reset, base, pekat-coffee.priority1, pekat-coffee.priority2, pekat-coffee.priority3, utilities;
+@layer reset, astryx-base, astryx-theme, app, pekat-coffee.priority1, pekat-coffee.priority2, pekat-coffee.priority3, pekat-coffee.priority4, pekat-coffee.priority5, pekat-coffee.priority6, pekat-coffee.priority7, pekat-coffee.priority8, utilities;
 
-@layer reset {
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
+@layer app {
+  /* Astryx's theme provider re-declares its palette on a wrapper element, so
+     the app overrides must target both the root and that wrapper. */
+  :root,
+  [data-astryx-theme] {
+    --home-canvas: light-dark(#fafaf7, #171512);
+    --home-field: light-dark(#ffffff, #211d18);
+    --home-ink: light-dark(#1c1b17, #f3efe4);
+    --home-muted: light-dark(#5f594d, #aba190);
+    --home-hairline: light-dark(rgba(28, 27, 23, 0.16), rgba(243, 239, 228, 0.18));
+    --home-grid-line: light-dark(rgba(28, 27, 23, 0.07), rgba(243, 239, 228, 0.06));
+    --home-signal: light-dark(#b45309, #f2b33d);
+    --home-signal-hover: light-dark(#9a4708, #ffc55c);
+    --home-on-signal: light-dark(#ffffff, #201a12);
+    --home-glass: light-dark(rgba(250, 250, 247, 0.76), rgba(23, 21, 18, 0.76));
+    --home-glass-strong: light-dark(rgba(250, 250, 247, 0.9), rgba(23, 21, 18, 0.9));
+    --home-surface-muted: light-dark(rgba(28, 27, 23, 0.05), rgba(243, 239, 228, 0.06));
+    --home-accent-muted: light-dark(rgba(180, 83, 9, 0.12), rgba(242, 179, 61, 0.16));
+    --home-border-strong: light-dark(rgba(28, 27, 23, 0.32), rgba(243, 239, 228, 0.34));
+
+    /* App-wide palette: Diagram Alur Seduh world replaces the Butter stops.
+       This layer (`app`) sits above `astryx-theme`, so these win. */
+    --color-background-body: var(--home-canvas);
+    /* Every screen uses the home canvas; cells are separated by hairlines,
+       not by a lighter fill. */
+    --color-background-surface: var(--home-canvas);
+    --color-background-card: var(--home-canvas);
+    --color-background-popover: var(--home-canvas);
+    --color-background-muted: var(--home-surface-muted);
+    --color-text-primary: var(--home-ink);
+    --color-text-secondary: var(--home-muted);
+    --color-text-disabled: light-dark(rgba(28, 27, 23, 0.45), rgba(243, 239, 228, 0.45));
+    --color-icon-primary: var(--home-ink);
+    --color-icon-secondary: var(--home-muted);
+    --color-border: var(--home-hairline);
+    --color-border-emphasized: var(--home-border-strong);
+    --color-accent: var(--home-signal);
+    --color-accent-muted: var(--home-accent-muted);
+    --color-on-accent: var(--home-on-signal);
+    --color-text-accent: var(--home-signal);
+    --color-icon-accent: var(--home-signal);
+    --color-info: var(--home-signal);
+    --color-text-info: var(--home-signal);
+    --color-icon-info: var(--home-signal);
+    --focus-outline-color: var(--home-signal);
+    --color-background-inverted: light-dark(#1c1b17, #f3efe4);
+    --color-overlay: light-dark(rgba(28, 20, 12, 0.45), rgba(0, 0, 0, 0.6));
+
+    /* Squared diagram geometry app-wide; circles/pills keep --radius-full. */
+    --radius-inner: 2px;
+    --radius-element: 2px;
+    --radius-container: 2px;
+    --radius-page: 2px;
+    --radius-chat: 2px;
+    --shadow-low: none;
+  }
+
+  /* Astryx component overrides bake the Butter blue into favourite icons as
+     literal values, bypassing --color-accent. The empty-heart state is the
+     ghost variant; the filled state keeps its on-accent icon. */
+  button[aria-label*="ke favorit"] svg {
+    color: var(--home-signal);
+  }
+
+  /* Astryx component overrides bake Butter blue/radius as literals.
+     Squared geometry + amber signal for library controls, app-wide. */
+  .astryx-button {
+    border-radius: 2px;
+  }
+
+  .astryx-button[data-variant="primary"] {
+    background-color: var(--home-signal);
+    color: var(--home-on-signal);
+  }
+
+  .astryx-button[data-variant="primary"]:hover {
+    filter: brightness(1.07);
+  }
+
+  .astryx-button[data-variant="ghost"] {
+    color: var(--home-signal);
+  }
+
+  /* Transparent library controls get the same frosted glass as app surfaces. */
+  .astryx-button[data-variant="secondary"],
+  .astryx-button[data-variant="tertiary"],
+  .astryx-button[data-variant="ghost"] {
+    background-color: var(--home-glass);
+    -webkit-backdrop-filter: blur(12px) saturate(1.04);
+    backdrop-filter: blur(12px) saturate(1.04);
+  }
+
+  .astryx-button[data-variant="secondary"],
+  .astryx-button[data-variant="tertiary"] {
+    color: var(--home-ink);
+  }
+
+  .astryx-text-input {
+    border-radius: 2px;
+    background-color: var(--home-glass);
+    -webkit-backdrop-filter: blur(14px) saturate(1.04);
+    backdrop-filter: blur(14px) saturate(1.04);
+  }
+
+  .astryx-bottom-sheet {
+    background-color: var(--home-glass-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(1.04);
+    backdrop-filter: blur(24px) saturate(1.04);
+  }
+
+  .astryx-segmented-control,
+  .astryx-segmented-control-item {
+    border-radius: 2px;
+    box-shadow: none;
+  }
+
+  .astryx-segmented-control {
+    background-color: var(--home-surface-muted);
+    -webkit-backdrop-filter: blur(14px) saturate(1.04);
+    backdrop-filter: blur(14px) saturate(1.04);
+  }
+
+  .astryx-segmented-control-item[data-selected="selected"],
+  .astryx-segmented-control-item[data-selected="selected"]::before {
+    background-color: var(--home-canvas);
+  }
+
+  .astryx-switch {
+    background-color: var(--home-glass);
+    -webkit-backdrop-filter: blur(12px) saturate(1.04);
+    backdrop-filter: blur(12px) saturate(1.04);
+  }
+
+  .astryx-switch[data-checked="checked"] {
+    background-color: var(--home-signal);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   html {
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
-  }
-
-  body,
-  h1,
-  h2,
-  h3,
-  h4,
-  p,
-  figure,
-  blockquote,
-  dl,
-  dd {
-    margin: 0;
-  }
-
-  ul,
-  ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  button,
-  input,
-  textarea,
-  select {
-    font: inherit;
-    color: inherit;
-  }
-
-  button {
-    border: 0;
-    margin: 0;
-    padding: 0;
-    background: none;
-    cursor: pointer;
-  }
-
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  img,
-  svg,
-  video {
-    display: block;
-    max-width: 100%;
-  }
-
-  [hidden] {
-    display: none !important;
-  }
-}
-
-@layer base {
-  :root {
-    color-scheme: light;
-    --app-canvas: #f6f4ec;
-    --app-text: #2b2a20;
-    --app-focus: #656d4a;
-  }
-
-  html[data-theme="dark"] {
-    color-scheme: dark;
-    --app-canvas: #20251d;
-    --app-text: #f6f4ec;
-    --app-focus: #c2c5aa;
-  }
-
-  html {
-    background-color: var(--app-canvas);
     scroll-behavior: smooth;
+    background-color: var(--color-background-body);
   }
 
   body {
     min-width: 320px;
     min-height: 100dvh;
-    background-color: var(--app-canvas);
-    color: var(--app-text);
-    font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-    font-size: 15px;
+    background-color: var(--color-background-body);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-body);
     line-height: 1.5;
     font-synthesis-weight: none;
     -webkit-font-smoothing: antialiased;
@@ -115,18 +173,14 @@
     cursor: not-allowed;
   }
 
-  [data-tone="focus"] {
-    --app-focus: #c2c5aa;
-  }
-
   :focus-visible {
-    outline: 2px solid var(--app-focus);
-    outline-offset: 2px;
+    outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
+    outline-offset: var(--focus-outline-offset);
   }
 
   ::selection {
-    background: #7f4f24;
-    color: #f8f5ec;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   input[type="number"]::-webkit-inner-spin-button,
@@ -136,7 +190,6 @@
   }
 
   input[type="number"] {
-    -moz-appearance: textfield;
     appearance: textfield;
   }
 

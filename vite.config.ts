@@ -14,7 +14,7 @@ const config = defineConfig({
   plugins: [
     stylex.vite({
       useCSSLayers: {
-        before: ["reset", "base"],
+        before: ["reset", "astryx-base", "astryx-theme", "app"],
         after: ["utilities"],
         prefix: "pekat-coffee",
       },

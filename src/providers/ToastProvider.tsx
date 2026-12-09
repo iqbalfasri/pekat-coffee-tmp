@@ -16,6 +16,8 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
+import { ICON_SIZE } from "#/lib/constant";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   duration,
@@ -126,12 +128,12 @@ const styles = stylex.create({
 
 function ToastIcon({ variant }: { variant: ToastVariant }) {
   if (variant === "warning" || variant === "danger") {
-    return <Warning size={16} weight="bold" />;
+    return <Warning size={ICON_SIZE.sm} weight="bold" />;
   }
   if (variant === "info") {
-    return <Info size={16} weight="bold" />;
+    return <Info size={ICON_SIZE.sm} weight="bold" />;
   }
-  return <Check size={16} weight="bold" />;
+  return <Check size={ICON_SIZE.sm} weight="bold" />;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -181,7 +183,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div {...stylex.props(styles.viewport)} aria-live="polite">
         {toasts.map((toast) => (
-          <div key={toast.id} data-tone="focus" {...stylex.props(styles.toast)}>
+          <div key={toast.id} data-tone="focus" {...stylex.props(styles.toast, glass.strong)}>
             <span
               {...stylex.props(
                 styles.icon,
@@ -200,7 +202,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               onClick={() => dismiss(toast.id)}
               {...stylex.props(styles.close)}
             >
-              <X size={16} weight="bold" />
+              <X size={ICON_SIZE.sm} weight="bold" />
             </button>
           </div>
         ))}

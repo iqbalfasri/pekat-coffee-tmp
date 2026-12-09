@@ -1,6 +1,6 @@
-import type { BrewMethodId, MethodMeta } from "#/lib/types";
+import type { BrewMethodId, BuiltinMethodId, MethodMeta } from "#/lib/types";
 
-export const METHODS: Record<BrewMethodId, MethodMeta> = {
+export const METHODS: Record<BuiltinMethodId, MethodMeta> = {
   v60: {
     id: "v60",
     label: "V60 Pour Over",

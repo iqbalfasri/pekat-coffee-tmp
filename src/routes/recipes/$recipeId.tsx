@@ -1,11 +1,17 @@
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import {
+  ArrowCounterClockwiseIcon as ArrowCounterClockwise,
   ClockIcon as Clock,
   CoffeeIcon as Coffee,
   DropIcon as Drop,
   GaugeIcon as Gauge,
   HeartIcon as Heart,
   PlayIcon as Play,
-  ScalesIcon as Scales,
   SlidersHorizontalIcon as SlidersHorizontal,
   ThermometerIcon as Thermometer,
   TrashIcon as Trash,
@@ -20,45 +26,43 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { BeanPicker } from "#/components/bean/BeanPicker";
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { StepTimeline } from "#/components/brew/StepTimeline";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { BackHeader } from "#/components/layout/TopBar";
-import { BottomSheet } from "#/components/ui/BottomSheet";
-import { Button } from "#/components/ui/Button";
-import { Card } from "#/components/ui/Card";
 import { Chip } from "#/components/ui/Chip";
-import { EmptyState } from "#/components/ui/EmptyState";
-import { IconButton } from "#/components/ui/IconButton";
 import { MetricCard } from "#/components/ui/MetricCard";
+import { NumberField } from "#/components/ui/NumberField";
 import { SectionHeader } from "#/components/ui/SectionHeader";
 import { resolveMethod } from "#/data/methods";
-import {
-  createRecipeFn,
-  deleteRecipeFn,
-  getRecipeFn,
-  updateRecipeFn,
-} from "#/functions/recipe.functions";
+import { createRecipeFn, deleteRecipeFn, getRecipeFn } from "#/functions/recipe.functions";
+import { useToggleFavorite } from "#/hooks/useToggleFavorite";
+import { withQuickBrew } from "#/lib/brew";
+import { ICON_SIZE } from "#/lib/constant";
+import type { BeanRow } from "#/lib/contract/bean";
 import { primeAudio } from "#/lib/feedback";
 import {
   formatDurationCompact,
   formatDurationLong,
   formatRatio,
   formatVolumeParts,
-  formatWeightParts,
 } from "#/lib/format";
 import { toRecipe, toRecipeInput } from "#/lib/recipe";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useToast } from "#/providers/ToastProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
+  duration,
   fonts,
   fontSizes,
   fontWeights,
   letterSpacings,
   lineHeights,
   radius,
+  shadows,
   space,
   zIndex,
 } from "#/styles/tokens.stylex";
@@ -104,15 +108,6 @@ const styles = stylex.create({
     letterSpacing: "-0.025em",
     color: colors.textPrimary,
   },
-  beanRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.bodySm,
-    lineHeight: lineHeights.body,
-    color: colors.textMuted,
-  },
   description: {
     fontFamily: fonts.ui,
     fontSize: fontSizes.body,
@@ -126,6 +121,102 @@ const styles = stylex.create({
   },
   section: {
     marginTop: space["3xl"],
+  },
+  doseBody: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.lg,
+  },
+  waterPanel: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "4px",
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.brandSoft,
+  },
+  waterTop: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.sm,
+  },
+  waterLabel: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px",
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.caption,
+    fontWeight: fontWeights.semibold,
+    letterSpacing: letterSpacings.overline,
+    textTransform: "uppercase",
+    color: colors.brand,
+  },
+  waterRatio: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.label,
+    fontWeight: fontWeights.medium,
+    color: colors.brand,
+  },
+  waterValueRow: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: "6px",
+    marginTop: "2px",
+  },
+  waterValue: {
+    fontFamily: fonts.display,
+    fontSize: fontSizes.displaySm,
+    fontWeight: fontWeights.bold,
+    lineHeight: lineHeights.none,
+    letterSpacing: "-0.04em",
+    color: colors.brand,
+    fontVariantNumeric: "tabular-nums",
+  },
+  waterUnit: {
+    fontFamily: fonts.display,
+    fontSize: fontSizes.bodyLg,
+    fontWeight: fontWeights.medium,
+    color: colors.brand,
+  },
+  waterEquation: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    lineHeight: lineHeights.body,
+    color: colors.textSecondary,
+  },
+  doseFooter: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.sm,
+    flexWrap: "wrap",
+  },
+  doseNote: {
+    flex: "1 1 180px",
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.label,
+    lineHeight: lineHeights.body,
+    color: colors.textMuted,
+  },
+  resetButton: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "5px",
+    flexShrink: 0,
+    minHeight: "32px",
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.label,
+    fontWeight: fontWeights.medium,
+    color: colors.brand,
+    transitionProperty: "color, transform",
+    transitionDuration: duration.fast,
+    ":hover": {
+      color: colors.textPrimary,
+    },
+    ":active": {
+      transform: "scale(0.97)",
+    },
   },
   metricsGrid: {
     display: "grid",
@@ -175,7 +266,7 @@ const styles = stylex.create({
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: colors.border,
-    boxShadow: "0 -12px 36px rgba(43, 42, 32, 0.09)",
+    boxShadow: shadows.lg,
   },
   actionRow: {
     display: "flex",
@@ -199,9 +290,17 @@ function RecipeDetailPage() {
   const matchRoute = useMatchRoute();
   const { settings, methodMap } = useAppStore();
   const { showToast } = useToast();
+  const toggleFavoriteByRecipe = useToggleFavorite();
   const row = Route.useLoaderData();
   const recipe = row ? toRecipe(row) : null;
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [doseOverride, setDoseOverride] = useState<{ recipeId: string; doseG: number } | null>(
+    null,
+  );
+  const [beanChoice, setBeanChoice] = useState<{ recipeId: string; bean: BeanRow | null } | null>(
+    null,
+  );
+
   const isEditing = matchRoute({
     to: "/recipes/$recipeId/edit",
     params: { recipeId },
@@ -216,13 +315,15 @@ function RecipeDetailPage() {
         <BackHeader backTo="/recipes" title="Detail resep" />
         <Screen noTop>
           <EmptyState
-            icon={<Coffee size={28} />}
+            icon={<Coffee size={ICON_SIZE["3xl"]} />}
             title="Resep tidak ditemukan"
             description="Resep ini mungkin sudah dihapus atau tautannya tidak lagi valid."
-            action={
-              <Button variant="secondary" onClick={() => void navigate({ to: "/recipes" })}>
-                Kembali ke koleksi
-              </Button>
+            actions={
+              <Button
+                variant="secondary"
+                label="Kembali ke koleksi"
+                onClick={() => void navigate({ to: "/recipes" })}
+              />
             }
           />
         </Screen>
@@ -231,28 +332,35 @@ function RecipeDetailPage() {
   }
 
   const method = resolveMethod(methodMap, recipe.method);
-  const dose = formatWeightParts(recipe.coffeeG, settings.unit);
-  const water = formatVolumeParts(recipe.waterMl, settings.unit);
+  const baseCoffeeG = recipe.coffeeG;
+  const sessionDoseG = doseOverride?.recipeId === recipe.id ? doseOverride.doseG : baseCoffeeG;
+  const updateSessionDoseG = (doseG: number) => {
+    setDoseOverride({ recipeId: recipe.id, doseG });
+  };
+  const selectedBean = beanChoice?.recipeId === recipe.id ? beanChoice.bean : null;
+  const updateSelectedBean = (bean: BeanRow | null) => {
+    setBeanChoice({ recipeId: recipe.id, bean });
+  };
+  const isDoseAdjusted = sessionDoseG !== baseCoffeeG;
+  const previewRecipe = isDoseAdjusted ? withQuickBrew(recipe, sessionDoseG, recipe.ratio) : recipe;
+  const water = formatVolumeParts(previewRecipe.waterMl, settings.unit);
 
   const startTimer = () => {
     primeAudio();
     void navigate({
       to: "/brew/$recipeId",
       params: { recipeId: recipe.id },
-      search: { dose: undefined, ratio: undefined, autostart: 1 },
+      search: {
+        dose: sessionDoseG,
+        ratio: recipe.ratio,
+        autostart: 1,
+        beanId: selectedBean?.id,
+        bean: selectedBean?.name,
+      },
     });
   };
 
-  const toggleFavorite = async () => {
-    try {
-      await updateRecipeFn({ data: { id: recipe.id, data: { favorite: !recipe.favorite } } });
-      showToast(recipe.favorite ? "Dihapus dari favorit" : "Disimpan ke favorit");
-      await router.invalidate();
-    } catch (error) {
-      console.error("Gagal memperbarui favorit:", error);
-      showToast("Gagal memperbarui favorit.", { variant: "danger" });
-    }
-  };
+  const toggleFavorite = () => toggleFavoriteByRecipe(recipe);
 
   const duplicate = async () => {
     try {
@@ -296,8 +404,8 @@ function RecipeDetailPage() {
         action={
           <IconButton
             label={recipe.favorite ? "Hapus dari favorit" : "Simpan ke favorit"}
-            variant={recipe.favorite ? "accent" : "surface"}
-            icon={<Heart size={19} weight={recipe.favorite ? "fill" : "regular"} />}
+            variant={recipe.favorite ? "primary" : "secondary"}
+            icon={<Heart size={ICON_SIZE.mdPlus} weight={recipe.favorite ? "fill" : "regular"} />}
             onClick={() => void toggleFavorite()}
           />
         }
@@ -306,18 +414,12 @@ function RecipeDetailPage() {
         <section {...stylex.props(styles.hero)}>
           <div {...stylex.props(styles.badgeRow)}>
             <span {...stylex.props(styles.methodBadge)}>
-              <MethodIcon method={recipe.method} size={15} />
+              <MethodIcon method={recipe.method} size={ICON_SIZE.xsPlus} />
               {method.label}
             </span>
             <Chip size="sm">{recipe.grind}</Chip>
           </div>
           <h1 {...stylex.props(styles.title)}>{recipe.name}</h1>
-          {recipe.bean || recipe.origin ? (
-            <span {...stylex.props(styles.beanRow)}>
-              <Coffee size={15} aria-hidden="true" />
-              {[recipe.bean, recipe.origin].filter(Boolean).join(" · ")}
-            </span>
-          ) : null}
           <p {...stylex.props(styles.description)}>{recipe.description}</p>
           <div {...stylex.props(styles.notes)}>
             {recipe.notes.map((note) => (
@@ -329,39 +431,92 @@ function RecipeDetailPage() {
         </section>
 
         <section {...stylex.props(styles.section)}>
+          <SectionHeader
+            title="Bean sesi ini"
+            subtitle="Pilih bean yang kamu seduh. Resep seduhnya tetap sama."
+          />
+          <BeanPicker selected={selectedBean} onChange={updateSelectedBean} />
+        </section>
+
+        <section {...stylex.props(styles.section)}>
+          <SectionHeader
+            title="Atur dosis"
+            subtitle="Ubah gramasi kopi; air dan target langkah ikut menyesuaikan."
+          />
+          <Card padding={5}>
+            <div {...stylex.props(styles.doseBody)}>
+              <NumberField
+                label="Dosis kopi"
+                value={sessionDoseG}
+                onChange={updateSessionDoseG}
+                min={5}
+                max={100}
+                step={1}
+                suffix="g"
+                hint={`Resep ${baseCoffeeG} g`}
+                ariaLabel="Dosis kopi untuk seduhan ini dalam gram"
+              />
+
+              <div {...stylex.props(styles.waterPanel)}>
+                <div {...stylex.props(styles.waterTop)}>
+                  <span {...stylex.props(styles.waterLabel)}>
+                    <Drop size={ICON_SIZE.xs} aria-hidden="true" />
+                    Total air
+                  </span>
+                  <span {...stylex.props(styles.waterRatio)}>
+                    Rasio {formatRatio(recipe.ratio)}
+                  </span>
+                </div>
+                <div {...stylex.props(styles.waterValueRow)} aria-live="polite">
+                  <span {...stylex.props(styles.waterValue)}>{water.value}</span>
+                  <span {...stylex.props(styles.waterUnit)}>{water.unit}</span>
+                </div>
+                <span {...stylex.props(styles.waterEquation)}>
+                  Dihitung dari {sessionDoseG} g × {formatRatio(recipe.ratio)}.
+                </span>
+              </div>
+
+              <div {...stylex.props(styles.doseFooter)}>
+                <span {...stylex.props(styles.doseNote)}>
+                  Hanya untuk seduhan ini. Resep tetap {baseCoffeeG} g.
+                </span>
+                {isDoseAdjusted ? (
+                  <button
+                    type="button"
+                    onClick={() => updateSessionDoseG(baseCoffeeG)}
+                    {...stylex.props(styles.resetButton)}
+                  >
+                    <ArrowCounterClockwise size={ICON_SIZE.xs} aria-hidden="true" />
+                    Kembalikan ke {baseCoffeeG} g
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </Card>
+        </section>
+
+        <section {...stylex.props(styles.section)}>
           <div {...stylex.props(styles.metricsGrid)}>
-            <MetricCard
-              label="Dosis"
-              value={dose.value}
-              unit={dose.unit}
-              icon={<Scales size={15} />}
-            />
-            <MetricCard
-              label="Air"
-              value={water.value}
-              unit={water.unit}
-              icon={<Drop size={15} />}
-            />
             <MetricCard
               label="Rasio"
               value={formatRatio(recipe.ratio)}
-              icon={<Gauge size={15} />}
+              icon={<Gauge size={ICON_SIZE.xsPlus} />}
             />
             <MetricCard
               label="Suhu"
               value={String(recipe.tempC)}
               unit="°C"
-              icon={<Thermometer size={15} />}
+              icon={<Thermometer size={ICON_SIZE.xsPlus} />}
             />
             <MetricCard
               label="Total waktu"
               value={formatDurationCompact(recipe.totalSec)}
-              icon={<Clock size={15} />}
+              icon={<Clock size={ICON_SIZE.xsPlus} />}
             />
             <MetricCard
               label="Gilingan"
               value={recipe.grind}
-              icon={<SlidersHorizontal size={15} />}
+              icon={<SlidersHorizontal size={ICON_SIZE.xsPlus} />}
             />
           </div>
         </section>
@@ -369,92 +524,99 @@ function RecipeDetailPage() {
         <section {...stylex.props(styles.section)}>
           <SectionHeader
             title="Alur seduh"
-            subtitle={`${recipe.steps.length} langkah · ${formatDurationLong(recipe.totalSec)}`}
+            subtitle={`${previewRecipe.steps.length} langkah · ${formatDurationLong(recipe.totalSec)}`}
           />
-          <Card variant="default" padding="lg">
+          <Card padding={5}>
             <div {...stylex.props(styles.stepHeader)}>
               <span {...stylex.props(styles.stepTitle)}>Panduan langkah demi langkah</span>
               <span {...stylex.props(styles.stepTime)}>{formatDurationLong(recipe.totalSec)}</span>
             </div>
-            <StepTimeline steps={recipe.steps} unit={settings.unit} />
+            <StepTimeline steps={previewRecipe.steps} unit={settings.unit} />
           </Card>
         </section>
 
         <div {...stylex.props(styles.bottomSpace)} />
       </Screen>
 
-      <div {...stylex.props(styles.actionBar)}>
+      <div {...stylex.props(styles.actionBar, glass.strong)}>
         <Button
-          fullWidth
+          variant="primary"
+          width="100%"
           size="lg"
-          leadingIcon={<Play size={18} weight="fill" />}
+          icon={<Play size={ICON_SIZE.md} weight="fill" />}
+          label={`Mulai Timer · ${sessionDoseG} g`}
           onClick={startTimer}
-        >
-          Mulai Timer · {formatDurationCompact(recipe.totalSec)}
-        </Button>
+        />
         <div {...stylex.props(styles.actionRow)}>
           <div {...stylex.props(styles.actionHalf)}>
-            <Button fullWidth variant="secondary" size="sm" onClick={duplicate}>
-              Duplikat
-            </Button>
+            <Button
+              width="100%"
+              variant="secondary"
+              size="sm"
+              label="Duplikat"
+              onClick={duplicate}
+            />
           </div>
           <div {...stylex.props(styles.actionHalf)}>
             <Button
-              fullWidth
+              width="100%"
               variant="secondary"
               size="sm"
+              label="Edit resep"
               onClick={() =>
                 void navigate({
                   to: "/recipes/$recipeId/edit",
                   params: { recipeId: recipe.id },
                 })
               }
-            >
-              Edit resep
-            </Button>
+            />
           </div>
           <div {...stylex.props(styles.actionHalf)}>
             <Button
-              fullWidth
+              width="100%"
               variant="destructive"
               size="sm"
-              leadingIcon={<Trash size={16} />}
+              icon={<Trash size={ICON_SIZE.sm} />}
+              label="Hapus"
               onClick={() => setConfirmOpen(true)}
-            >
-              Hapus
-            </Button>
+            />
           </div>
         </div>
       </div>
 
       <BottomSheet
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        title="Hapus resep?"
-        description={`"${recipe.name}" akan dihapus dari koleksi. Riwayat seduh yang sudah tercatat tetap aman.`}
-        footer={
-          <div {...stylex.props(styles.actionRow)}>
-            <div {...stylex.props(styles.actionHalf)}>
-              <Button fullWidth variant="secondary" onClick={() => setConfirmOpen(false)}>
-                Batal
-              </Button>
-            </div>
-            <div {...stylex.props(styles.actionHalf)}>
-              <Button
-                fullWidth
-                variant="destructive"
-                leadingIcon={<Trash size={16} />}
-                onClick={remove}
-              >
-                Hapus
-              </Button>
-            </div>
-          </div>
-        }
+        isOpen={confirmOpen}
+        onOpenChange={(next) => {
+          if (!next) setConfirmOpen(false);
+        }}
+        label="Hapus resep?"
       >
+        <Heading level={2}>Hapus resep?</Heading>
+        <p {...stylex.props(styles.sheetBody)}>
+          "{recipe.name}" akan dihapus dari koleksi. Riwayat seduh yang sudah tercatat tetap aman.
+        </p>
         <p {...stylex.props(styles.sheetBody)}>
           {recipe.name} · {method.label} · {formatRatio(recipe.ratio)}
         </p>
+        <div {...stylex.props(styles.actionRow)}>
+          <div {...stylex.props(styles.actionHalf)}>
+            <Button
+              width="100%"
+              variant="secondary"
+              label="Batal"
+              onClick={() => setConfirmOpen(false)}
+            />
+          </div>
+          <div {...stylex.props(styles.actionHalf)}>
+            <Button
+              width="100%"
+              variant="destructive"
+              icon={<Trash size={ICON_SIZE.sm} />}
+              label="Hapus"
+              onClick={remove}
+            />
+          </div>
+        </div>
       </BottomSheet>
     </AppShell>
   );

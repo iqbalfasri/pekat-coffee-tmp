@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { ICON_SIZE } from "#/lib/constant";
 import {
   colors,
   fonts,
@@ -79,7 +80,7 @@ export function SectionHeader({
       {!action && actionLabel && actionTo ? (
         <Link to={actionTo} {...stylex.props(styles.action)}>
           {actionLabel}
-          <CaretRight size={15} weight="bold" aria-hidden="true" />
+          <CaretRight size={ICON_SIZE.xsPlus} weight="bold" aria-hidden="true" />
         </Link>
       ) : null}
     </div>

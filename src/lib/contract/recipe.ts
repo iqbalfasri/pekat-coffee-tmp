@@ -16,6 +16,12 @@ const brewStepSchema = z.object({
 
 export const recipeInputSchema = createInsertSchema(recipeSchema, {
   steps: z.array(brewStepSchema).nullish(),
+}).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+  userId: true,
 });
 
 export const recipeUpdate = recipeInputSchema.partial();

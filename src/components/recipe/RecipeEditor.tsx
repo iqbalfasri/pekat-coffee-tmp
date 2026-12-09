@@ -1,3 +1,9 @@
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Switch } from "@astryxdesign/core/Switch";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import {
   ArrowDownIcon as ArrowDown,
   ArrowUpIcon as ArrowUp,
@@ -8,33 +14,28 @@ import {
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { BackHeader } from "#/components/layout/TopBar";
 import { AddMethodSheet } from "#/components/method/AddMethodSheet";
-import { Button } from "#/components/ui/Button";
 import { Chip } from "#/components/ui/Chip";
-import { EmptyState } from "#/components/ui/EmptyState";
-import { IconButton } from "#/components/ui/IconButton";
 import { NumberField } from "#/components/ui/NumberField";
 import { SectionHeader } from "#/components/ui/SectionHeader";
-import { Switch } from "#/components/ui/Switch";
-import { TextArea, TextField } from "#/components/ui/TextField";
 import { METHODS } from "#/data/methods";
-import { listBeansFn } from "#/functions/bean.functions";
-import { getMethodBySlugFn } from "#/functions/method.functions";
+import { createMethodFn, getMethodBySlugFn } from "#/functions/method.functions";
 import { createRecipeFn, updateRecipeFn } from "#/functions/recipe.functions";
 import { GRIND_OPTIONS } from "#/lib/brew";
-import type { BeanRow } from "#/lib/contract/bean";
+import { ICON_SIZE } from "#/lib/constant";
 import { formatDurationLong, formatRatio, formatVolume, waterFor } from "#/lib/format";
 import { toRecipeInput } from "#/lib/recipe";
 import type { BrewMethodId, BrewStep, MethodMeta, Recipe } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useAuth } from "#/providers/AuthProvider";
 import { useToast } from "#/providers/ToastProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   fonts,
@@ -303,7 +304,7 @@ const styles = stylex.create({
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: colors.border,
-    boxShadow: "0 -12px 36px rgba(43, 42, 32, 0.09)",
+    boxShadow: shadows.lg,
   },
 });
 
@@ -318,14 +319,12 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
   const { session, ready, openAuth } = useAuth();
   const { showToast } = useToast();
   const [addMethodOpen, setAddMethodOpen] = useState(false);
-  const [beans, setBeans] = useState<BeanRow[]>([]);
   const isNew = !recipe;
   const seed = useMemo(() => recipe ?? blankRecipe(), [recipe]);
 
   const [name, setName] = useState(seed.name);
   const [method, setMethod] = useState<BrewMethodId>(seed.method);
   const [description, setDescription] = useState(seed.description);
-  const [beanId, setBeanId] = useState<string | null>(seed.beanId ?? null);
   const [coffeeG, setCoffeeG] = useState(seed.coffeeG);
   const [ratio, setRatio] = useState(seed.ratio);
   const [tempC, setTempC] = useState(seed.tempC);
@@ -334,26 +333,6 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
   const [customNote, setCustomNote] = useState("");
   const [steps, setSteps] = useState<BrewStep[]>(seed.steps);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!session) return;
-
-    let cancelled = false;
-    listBeansFn()
-      .then((rows) => {
-        if (!cancelled) setBeans(rows);
-        return;
-      })
-      .catch((error: unknown) => {
-        console.error("Gagal memuat bean:", error);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
-
-  const availableBeans = session ? beans : [];
 
   const waterMl = waterFor(coffeeG, ratio);
   const totalSec = useMemo(
@@ -523,7 +502,7 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
       method,
       description: description.trim(),
       bean: "",
-      beanId,
+      beanId: null,
       origin: "",
       roast: "Medium",
       coffeeG,
@@ -541,10 +520,17 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
     setSaving(true);
 
     try {
-      const methodRecord = await getMethodBySlugFn({ data: { slug: method } });
+      let methodRecord = await getMethodBySlugFn({ data: { slug: method } });
       if (!methodRecord) {
-        showToast("Metode tidak ditemukan.", { variant: "warning" });
-        return;
+        const meta = methodMap[method];
+        methodRecord = await createMethodFn({
+          data: {
+            name: meta?.label ?? method,
+            slug: method,
+            description: meta?.description ?? null,
+            favorite: false,
+          },
+        });
       }
 
       const input = toRecipeInput(saved, methodRecord.id);
@@ -580,17 +566,17 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
             {isNew ? "Cangkir versimu." : "Sempurnakan resepmu."}
           </h1>
           <p {...stylex.props(styles.subtitle)}>
-            Isi detail dasar, rasio, dan langkah. Semua perubahan langsung masuk ke koleksi.
+            Isi detail seduh, rasio, dan langkah. Bean dipilih saat mulai menyeduh, bukan disimpan
+            di resep.
           </p>
         </section>
 
-        <div {...stylex.props(styles.card)}>
-          <TextField
+        <div {...stylex.props(styles.card, glass.panel)}>
+          <TextInput
             label="Nama resep"
             placeholder="Contoh: V60 Gayo Cerah"
             value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={60}
+            onChange={(value) => setName(value.slice(0, 60))}
           />
 
           <div {...stylex.props(styles.fieldGroup)}>
@@ -600,13 +586,17 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
                 <Chip
                   key={item.id}
                   selected={method === item.id}
-                  icon={<MethodIcon method={item.id} size={15} />}
+                  icon={<MethodIcon method={item.id} size={ICON_SIZE.xsPlus} />}
                   onClick={() => selectMethod(item.id)}
                 >
                   {item.label}
                 </Chip>
               ))}
-              <Chip tone="brand" icon={<Plus size={15} />} onClick={() => setAddMethodOpen(true)}>
+              <Chip
+                tone="brand"
+                icon={<Plus size={ICON_SIZE.xsPlus} />}
+                onClick={() => setAddMethodOpen(true)}
+              >
                 Metode baru
               </Chip>
             </div>
@@ -616,46 +606,13 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
             label="Deskripsi"
             placeholder="Apa yang membuat resep ini menarik?"
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            onChange={setDescription}
           />
-
-          <div {...stylex.props(styles.fieldGroup)}>
-            <span {...stylex.props(styles.fieldLabel)}>Bean (opsional)</span>
-            {ready && !session ? (
-              <div {...stylex.props(styles.addNoteRow)}>
-                <span {...stylex.props(styles.notesEmpty)}>Masuk untuk memakai bean.</span>
-                <Button size="sm" variant="secondary" onClick={openAuth}>
-                  Masuk
-                </Button>
-              </div>
-            ) : (
-              <div {...stylex.props(styles.chipRow)}>
-                <Chip size="sm" selected={beanId === null} onClick={() => setBeanId(null)}>
-                  Tanpa bean
-                </Chip>
-                {availableBeans.map((item) => (
-                  <Chip
-                    key={item.id}
-                    size="sm"
-                    selected={beanId === item.id}
-                    onClick={() => setBeanId(item.id)}
-                  >
-                    {item.name}
-                  </Chip>
-                ))}
-              </div>
-            )}
-            {session && availableBeans.length === 0 ? (
-              <span {...stylex.props(styles.notesEmpty)}>
-                Belum ada bean. Tambahkan dari halaman Profil.
-              </span>
-            ) : null}
-          </div>
         </div>
 
         <section {...stylex.props(styles.section)}>
           <SectionHeader title="Rasio & alat" subtitle="Angka ini menjadi dasar hitungan timer." />
-          <div {...stylex.props(styles.card)}>
+          <div {...stylex.props(styles.card, glass.panel)}>
             <NumberField
               label="Dosis kopi"
               value={coffeeG}
@@ -716,7 +673,7 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
 
         <section {...stylex.props(styles.section)}>
           <SectionHeader title="Profil rasa" subtitle="Catatan yang ingin kamu ingat." />
-          <div {...stylex.props(styles.card)}>
+          <div {...stylex.props(styles.card, glass.panel)}>
             {notes.length > 0 ? (
               <div {...stylex.props(styles.chipRow)}>
                 {notes.map((note) => (
@@ -741,11 +698,12 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
 
             <div {...stylex.props(styles.addNoteRow)}>
               <div {...stylex.props(styles.addNoteField)}>
-                <TextField
-                  aria-label="Tambah catatan rasa"
+                <TextInput
+                  label="Tambah catatan rasa"
+                  isLabelHidden
                   placeholder="Tambah catatan rasa"
                   value={customNote}
-                  onChange={(event) => setCustomNote(event.target.value)}
+                  onChange={setCustomNote}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") {
                       event.preventDefault();
@@ -756,8 +714,8 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
               </div>
               <IconButton
                 label="Tambah catatan"
-                variant="surface"
-                icon={<Plus size={18} />}
+                variant="secondary"
+                icon={<Plus size={ICON_SIZE.md} />}
                 onClick={addCustomNote}
               />
             </div>
@@ -771,7 +729,7 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
           />
           <div {...stylex.props(styles.stepsList)}>
             {steps.map((step, index) => (
-              <div key={step.id} {...stylex.props(styles.stepCard)}>
+              <div key={step.id} {...stylex.props(styles.stepCard, glass.panel)}>
                 <div {...stylex.props(styles.stepHeader)}>
                   <span {...stylex.props(styles.stepTitle)}>Langkah {index + 1}</span>
                   <div {...stylex.props(styles.stepTools)}>
@@ -779,39 +737,39 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
                       size="sm"
                       label="Naikkan langkah"
                       variant="ghost"
-                      disabled={index === 0}
-                      icon={<ArrowUp size={16} />}
+                      isDisabled={index === 0}
+                      icon={<ArrowUp size={ICON_SIZE.sm} />}
                       onClick={() => moveStep(index, -1)}
                     />
                     <IconButton
                       size="sm"
                       label="Turunkan langkah"
                       variant="ghost"
-                      disabled={index === steps.length - 1}
-                      icon={<ArrowDown size={16} />}
+                      isDisabled={index === steps.length - 1}
+                      icon={<ArrowDown size={ICON_SIZE.sm} />}
                       onClick={() => moveStep(index, 1)}
                     />
                     <IconButton
                       size="sm"
                       label={`Hapus langkah ${index + 1}`}
-                      variant="danger"
-                      disabled={steps.length <= 1}
-                      icon={<Trash size={16} />}
+                      variant="destructive"
+                      isDisabled={steps.length <= 1}
+                      icon={<Trash size={ICON_SIZE.sm} />}
                       onClick={() => deleteStep(step.id)}
                     />
                   </div>
                 </div>
 
-                <TextField
+                <TextInput
                   label="Nama langkah"
                   value={step.label}
-                  onChange={(event) => patchStep(step.id, { label: event.target.value })}
+                  onChange={(value) => patchStep(step.id, { label: value })}
                 />
 
                 <TextArea
                   label="Instruksi"
                   value={step.instruction}
-                  onChange={(event) => patchStep(step.id, { instruction: event.target.value })}
+                  onChange={(value) => patchStep(step.id, { instruction: value })}
                   placeholder="Jelaskan gerakan, target, atau hal yang perlu diperhatikan."
                 />
 
@@ -843,7 +801,7 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
                 <Switch
                   label="Target air"
                   description="Tampilkan angka target di timer."
-                  checked={step.targetWaterMl !== undefined}
+                  value={step.targetWaterMl !== undefined}
                   onChange={(checked) =>
                     patchStep(step.id, {
                       targetWaterMl: checked
@@ -858,30 +816,29 @@ export function RecipeEditor({ recipe }: RecipeEditorProps) {
 
           <div {...stylex.props(styles.addStep)}>
             <Button
-              fullWidth
+              width="100%"
               variant="secondary"
-              leadingIcon={<Plus size={17} />}
+              icon={<Plus size={ICON_SIZE.smPlus} />}
+              label="Tambah langkah"
               onClick={addStep}
-            >
-              Tambah langkah
-            </Button>
+            />
           </div>
         </section>
 
         <div {...stylex.props(styles.bottomSpace)} />
       </Screen>
 
-      <div {...stylex.props(styles.actionBar)}>
+      <div {...stylex.props(styles.actionBar, glass.strong)}>
         <Button
-          fullWidth
+          variant="primary"
+          width="100%"
           size="lg"
-          leadingIcon={<FloppyDisk size={18} />}
-          loading={saving}
-          disabled={saving}
+          icon={<FloppyDisk size={ICON_SIZE.md} />}
+          isLoading={saving}
+          isDisabled={saving}
+          label={isNew ? "Simpan resep" : "Simpan perubahan"}
           onClick={save}
-        >
-          {isNew ? "Simpan resep" : "Simpan perubahan"}
-        </Button>
+        />
       </div>
 
       <AddMethodSheet
@@ -899,13 +856,15 @@ export function MissingRecipeEditor() {
     <AppShell nav={false}>
       <BackHeader backTo="/recipes" title="Edit resep" />
       <EmptyState
-        icon={<Coffee size={28} />}
+        icon={<Coffee size={ICON_SIZE["3xl"]} />}
         title="Resep tidak ditemukan"
         description="Resep yang ingin diedit sudah dihapus atau tautannya tidak valid."
-        action={
-          <Button variant="secondary" onClick={() => void navigate({ to: "/recipes" })}>
-            Kembali ke koleksi
-          </Button>
+        actions={
+          <Button
+            variant="secondary"
+            label="Kembali ke koleksi"
+            onClick={() => void navigate({ to: "/recipes" })}
+          />
         }
       />
     </AppShell>

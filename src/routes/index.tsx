@@ -1,467 +1,375 @@
-import {
-  ArrowCounterClockwiseIcon as Repeat,
-  CaretRightIcon as CaretRight,
-  DropIcon as Drop,
-  PlayIcon as Play,
-  PlusIcon as Plus,
-} from "@phosphor-icons/react";
+/*
+THESIS: Home opens on the next brew as a spec sheet — six measured cells,
+one amber start — refusing the generic method-card list and decorative
+timelines.
+OWN-WORLD: One graph-paper field edge to edge; shared hairline cells,
+squared corners, no shadow cards. Scale carries hierarchy; tabular
+figures only where data is measured. One amber signal, app-wide.
+STORY: Read the next brew's numbers at a glance, start the guided timer
+in one tap, browse methods as diagram cells.
+FIRST VIEWPORT: Greeting and date, giant recipe name, spec grid
+(Biji · Dosis · Air · Rasio · Suhu · Giling), full-width Mulai Seduh
+with total time. Method cells begin below.
+FORM: Diagram Alur Seduh, user-pinned revision v2 — seed 6869cd9a;
+palette promoted app-wide through global CSS vars.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+*/
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { AppShell } from "#/components/layout/AppShell";
-import { Screen } from "#/components/layout/Screen";
-import { PageHeader } from "#/components/layout/TopBar";
 import { RecipeCard } from "#/components/recipe/RecipeCard";
-import { BottomSheet } from "#/components/ui/BottomSheet";
-import { Button } from "#/components/ui/Button";
-import { Chip } from "#/components/ui/Chip";
-import { NumberField } from "#/components/ui/NumberField";
 import { RatingStars } from "#/components/ui/RatingStars";
-import { SectionHeader } from "#/components/ui/SectionHeader";
-import { Slider } from "#/components/ui/Slider";
-import { METHODS, resolveMethod } from "#/data/methods";
-import { primeAudio } from "#/lib/feedback";
+import { resolveMethod } from "#/data/methods";
+import { getRecipesFn } from "#/functions/recipe.functions";
+import { useToggleFavorite } from "#/hooks/useToggleFavorite";
+import { ICON_SIZE } from "#/lib/constant";
 import {
   formatDateGroup,
+  formatDurationCompact,
   formatHomeDate,
   formatRatio,
   formatTimeOfDay,
+  formatTimer,
   formatVolume,
-  formatVolumeParts,
   formatWeight,
-  waterFor,
+  greetingForHour,
 } from "#/lib/format";
-import type { BrewMethodId, Recipe } from "#/lib/types";
+import { toRecipe } from "#/lib/recipe";
+import type { Recipe } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
-import { useToast } from "#/providers/ToastProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   duration,
   fonts,
   fontSizes,
   fontWeights,
+  homeColors,
   letterSpacings,
   lineHeights,
   radius,
-  shadows,
   space,
 } from "#/styles/tokens.stylex";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
+  loader: async () => await getRecipesFn(),
 });
 
-const PRESET_RATIOS = [14, 15, 16, 17, 18];
-
-const defaultRecipeFor = (
-  methodRecipes: Recipe[],
-  lastBrewRecipeId?: string,
-): Recipe | undefined => {
-  return (
-    methodRecipes.find((recipe) => recipe.id === lastBrewRecipeId) ??
-    methodRecipes.find((recipe) => recipe.favorite) ??
-    methodRecipes.find((recipe) => !recipe.isCustom) ??
-    methodRecipes[0]
-  );
-};
+const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
 const styles = stylex.create({
-  quickCard: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.lg,
-    padding: space.xl,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    borderRadius: radius.xl,
-    boxShadow: shadows.sm,
+  root: {
+    minHeight: "100dvh",
+    backgroundColor: homeColors.canvas,
+    backgroundImage: `linear-gradient(${homeColors.gridLine} 1px, transparent 1px), linear-gradient(90deg, ${homeColors.gridLine} 1px, transparent 1px)`,
+    backgroundSize: "24px 24px",
+    color: homeColors.ink,
+    "::selection": {
+      backgroundColor: homeColors.signal,
+      color: homeColors.onSignal,
+    },
   },
-  quickTop: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "3px",
+  header: {
+    paddingInline: space.xl,
+    paddingTop: "max(20px, env(safe-area-inset-top))",
+    paddingBottom: space.sm,
   },
-  quickTitle: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.titleSm,
+  greeting: {
+    margin: 0,
+    fontFamily: fonts.display,
+    fontSize: fontSizes.title,
     fontWeight: fontWeights.semibold,
     lineHeight: lineHeights.heading,
     letterSpacing: letterSpacings.heading,
-    color: colors.textPrimary,
+    color: homeColors.ink,
   },
-  quickSubtitle: {
+  dateLine: {
+    margin: 0,
+    marginTop: space.xxs,
     fontFamily: fonts.ui,
     fontSize: fontSizes.bodySm,
     lineHeight: lineHeights.body,
-    color: colors.textMuted,
+    color: homeColors.muted,
   },
-  methodRow: {
-    display: "flex",
-    gap: space.sm,
-    marginInline: `calc(${space.xl} * -1)`,
+  content: {
     paddingInline: space.xl,
-    paddingBottom: space.sm,
-    overflowX: "auto",
-    scrollbarWidth: "none",
-    "::-webkit-scrollbar": {
-      display: "none",
-    },
+    paddingTop: space.lg,
+    paddingBottom: space["5xl"],
   },
-  method: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "6px",
-    width: "84px",
-    height: "78px",
-    flexShrink: 0,
-    paddingInline: space.xs,
-    borderRadius: radius.md,
+  hero: {
+    padding: space.xl,
+    paddingBottom: space.lg,
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: "transparent",
-    backgroundColor: colors.surfaceMuted,
-    color: colors.textSecondary,
-    transitionProperty: "background-color, border-color, color, transform",
-    transitionDuration: duration.fast,
-    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
-    ":hover": {
-      borderColor: colors.borderStrong,
-    },
-    ":active": {
-      transform: "scale(0.97)",
-    },
+    borderColor: homeColors.hairline,
   },
-  methodActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-    color: colors.onAccent,
+  heroName: {
+    margin: 0,
+    fontFamily: fonts.display,
+    fontSize: fontSizes.displaySm,
+    fontWeight: fontWeights.semibold,
+    lineHeight: lineHeights.tight,
+    letterSpacing: letterSpacings.display,
+    color: homeColors.ink,
+    textWrap: "balance",
   },
-  methodLabel: {
+  heroMeta: {
+    margin: 0,
+    marginTop: space.xs,
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    lineHeight: lineHeights.body,
+    color: homeColors.muted,
+    fontVariantNumeric: "tabular-nums",
+  },
+  specGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gap: "1px",
+    marginTop: space.xl,
+    backgroundColor: homeColors.hairline,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: homeColors.hairline,
+  },
+  specCell: {
+    minWidth: 0,
+    padding: space.md,
+    backgroundColor: homeColors.canvas,
+  },
+  specLabel: {
+    display: "block",
     fontFamily: fonts.ui,
     fontSize: fontSizes.caption,
+    fontWeight: fontWeights.medium,
+    letterSpacing: letterSpacings.overline,
+    textTransform: "uppercase",
+    color: homeColors.muted,
+  },
+  specValue: {
+    display: "block",
+    overflow: "hidden",
+    marginTop: space.xxs,
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
     fontWeight: fontWeights.semibold,
-    lineHeight: 1.1,
-    textAlign: "center",
+    lineHeight: lineHeights.snug,
+    color: homeColors.ink,
+    fontVariantNumeric: "tabular-nums",
   },
-  recipeRow: {
-    display: "flex",
-    gap: space.sm,
-    marginInline: `calc(${space.xl} * -1)`,
-    paddingInline: space.xl,
-    paddingBottom: space.xxs,
-    overflowX: "auto",
-    scrollbarWidth: "none",
-    "::-webkit-scrollbar": {
-      display: "none",
-    },
-  },
-  quickSummary: {
+  lastMeta: {
     display: "flex",
     alignItems: "center",
-    gap: space.md,
-    padding: space.md,
+    gap: space.sm,
+    marginTop: space.md,
+  },
+  lastMetaText: {
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.caption,
+    color: homeColors.muted,
+    fontVariantNumeric: "tabular-nums",
+  },
+  cta: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
     width: "100%",
-    textAlign: "start",
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
-    transitionProperty: "border-color, transform",
+    height: "56px",
+    marginTop: space.xl,
+    backgroundColor: homeColors.signal,
+    color: homeColors.onSignal,
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodyLg,
+    fontWeight: fontWeights.semibold,
+    textDecoration: "none",
+    transitionProperty: "transform, filter",
     transitionDuration: duration.fast,
     ":hover": {
-      borderColor: colors.borderStrong,
+      filter: "brightness(1.07)",
     },
     ":active": {
       transform: "scale(0.99)",
     },
   },
-  quickSummaryIcon: {
-    display: "grid",
-    placeItems: "center",
-    width: "44px",
-    height: "44px",
-    flexShrink: 0,
-    borderRadius: radius.md,
-    backgroundColor: colors.brandSoft,
-    color: colors.brand,
+  ctaTime: {
+    fontVariantNumeric: "tabular-nums",
   },
-  quickSummaryCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  quickSummaryName: {
-    display: "block",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.body,
-    fontWeight: fontWeights.semibold,
-    lineHeight: lineHeights.heading,
-    color: colors.textPrimary,
-  },
-  quickSummaryMeta: {
-    display: "block",
-    marginTop: "2px",
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.label,
-    lineHeight: lineHeights.body,
-    color: colors.textMuted,
-  },
-  quickSummaryChevron: {
-    flexShrink: 0,
-    color: colors.textMuted,
-  },
-  ratioBlock: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.sm,
-  },
-  chipRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: space.sm,
-  },
-  output: {
-    position: "relative",
-    display: "flex",
-    flexDirection: "column",
-    gap: space.xxs,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.brandSoft,
-    overflow: "hidden",
-  },
-  outputTop: {
+  heroLinks: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.md,
+    marginTop: space.md,
   },
-  outputLabel: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.caption,
-    fontWeight: fontWeights.semibold,
-    letterSpacing: letterSpacings.overline,
-    textTransform: "uppercase",
-    color: colors.brand,
-  },
-  outputIcon: {
-    display: "grid",
-    placeItems: "center",
-    width: "32px",
-    height: "32px",
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
-    color: colors.brand,
-  },
-  outputValueRow: {
-    display: "flex",
-    alignItems: "baseline",
-    gap: "6px",
-    minWidth: 0,
-  },
-  outputValue: {
-    fontFamily: fonts.display,
-    fontSize: "48px",
-    fontWeight: fontWeights.bold,
-    lineHeight: lineHeights.none,
-    letterSpacing: "-0.045em",
-    color: colors.brand,
-    fontVariantNumeric: "tabular-nums",
-  },
-  outputUnit: {
-    fontFamily: fonts.display,
-    fontSize: fontSizes.bodyLg,
-    fontWeight: fontWeights.medium,
-    color: colors.brand,
-  },
-  outputEquation: {
+  textLink: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: "44px",
     fontFamily: fonts.ui,
     fontSize: fontSizes.bodySm,
-    lineHeight: lineHeights.body,
-    color: colors.textSecondary,
+    fontWeight: fontWeights.medium,
+    color: homeColors.ink,
+    textDecorationLine: "underline",
+    textUnderlineOffset: "3px",
+    textDecorationColor: homeColors.hairline,
   },
-  ctaBlock: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.sm,
+  section: {
+    marginTop: space["5xl"],
   },
-  quickEmpty: {
+  sectionHead: {
     display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
+    alignItems: "baseline",
+    justifyContent: "space-between",
     gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
+    marginBottom: space.lg,
   },
-  quickEmptyIcon: {
+  sectionTitle: {
+    margin: 0,
+    fontFamily: fonts.display,
+    fontSize: fontSizes.titleSm,
+    fontWeight: fontWeights.semibold,
+    lineHeight: lineHeights.heading,
+    letterSpacing: letterSpacings.heading,
+    color: homeColors.ink,
+  },
+  sectionAction: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: "44px",
+    flexShrink: 0,
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.bodySm,
+    fontWeight: fontWeights.semibold,
+    color: homeColors.signal,
+    textDecoration: "none",
+  },
+  grid: {
     display: "grid",
-    placeItems: "center",
-    width: "46px",
-    height: "46px",
-    borderRadius: radius.md,
-    backgroundColor: colors.brandSoft,
-    color: colors.brand,
+    gridTemplateColumns: "1fr 1fr",
+    gap: "1px",
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+    backgroundColor: homeColors.hairline,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: homeColors.hairline,
   },
-  quickEmptyTitle: {
+  tile: {
+    display: "flex",
+    flexDirection: "column",
+    minHeight: "112px",
+    minWidth: 0,
+    padding: space.lg,
+    backgroundColor: homeColors.canvas,
+    color: homeColors.ink,
+    textDecoration: "none",
+    transitionProperty: "background-color",
+    transitionDuration: duration.base,
+    ":hover": {
+      backgroundColor: homeColors.field,
+    },
+    ":active": {
+      transform: "scale(0.99)",
+    },
+  },
+  gridFull: {
+    gridColumn: "1 / -1",
+  },
+  tileIcon: {
+    color: homeColors.ink,
+  },
+  tileName: {
+    marginTop: space.sm,
     fontFamily: fonts.ui,
     fontSize: fontSizes.body,
     fontWeight: fontWeights.semibold,
     lineHeight: lineHeights.heading,
-    color: colors.textPrimary,
-    textAlign: "center",
+    color: homeColors.ink,
   },
-  quickEmptyCopy: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.bodySm,
-    lineHeight: lineHeights.body,
-    color: colors.textMuted,
-    textAlign: "center",
+  tileNameEmpty: {
+    color: homeColors.muted,
   },
-  repeatRow: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "6px",
-    minHeight: "44px",
-    maxWidth: "100%",
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.label,
-    color: colors.textSecondary,
-    transitionProperty: "color",
-    transitionDuration: duration.fast,
-    ":hover": {
-      color: colors.brand,
-    },
-  },
-  repeatLabel: {
+  tileDesc: {
+    display: "-webkit-box",
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    marginTop: space.xxs,
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
+    fontFamily: fonts.ui,
+    fontSize: fontSizes.caption,
+    lineHeight: lineHeights.snug,
+    color: homeColors.muted,
   },
-  section: {
-    marginTop: space["3xl"],
+  tileMeta: {
+    marginTop: "auto",
+    paddingTop: space.sm,
+    fontFamily: MONO,
+    fontSize: fontSizes.caption,
+    color: homeColors.muted,
+    fontVariantNumeric: "tabular-nums",
   },
-  lastCard: {
+  rowList: {
     display: "flex",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.lg,
-    backgroundColor: colors.surface,
+    flexDirection: "column",
+    paddingInline: space.md,
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
-    borderRadius: radius.xl,
-    boxShadow: shadows.xs,
-    transitionProperty: "border-color, box-shadow, transform",
-    transitionDuration: duration.base,
-    ":hover": {
-      borderColor: colors.borderStrong,
-      boxShadow: shadows.sm,
-      transform: "translateY(-1px)",
-    },
-  },
-  lastIcon: {
-    display: "grid",
-    placeItems: "center",
-    width: "46px",
-    height: "46px",
-    flexShrink: 0,
     borderRadius: radius.md,
-    backgroundColor: colors.brandSoft,
-    color: colors.brand,
-  },
-  lastCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  lastName: {
-    display: "block",
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.body,
-    fontWeight: fontWeights.semibold,
-    lineHeight: lineHeights.heading,
-    color: colors.textPrimary,
-  },
-  lastMeta: {
-    display: "block",
-    marginTop: "2px",
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.label,
-    lineHeight: lineHeights.body,
-    color: colors.textMuted,
-  },
-  lastRight: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    gap: "4px",
-    flexShrink: 0,
-  },
-  lastTime: {
-    fontFamily: fonts.display,
-    fontSize: fontSizes.bodySm,
-    fontWeight: fontWeights.semibold,
-    color: colors.textSecondary,
-  },
-  lastChevron: {
-    color: colors.textMuted,
-  },
-  recRow: {
-    display: "flex",
-    gap: space.md,
-    marginInline: `calc(${space.xl} * -1)`,
-    paddingInline: space.xl,
-    paddingBottom: space.sm,
-    overflowX: "auto",
-    scrollbarWidth: "none",
-    "::-webkit-scrollbar": {
-      display: "none",
-    },
-  },
-  sheetForm: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.lg,
-    paddingTop: space.md,
-  },
-  sheetEmpty: {
-    paddingTop: space.md,
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.bodySm,
-    lineHeight: lineHeights.body,
-    color: colors.textMuted,
-  },
-  ratioCaption: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.bodySm,
-    color: colors.textMuted,
   },
 });
 
 function HomePage() {
   const navigate = useNavigate();
-  const { hydrated, onboarded, settings, recipes, lastBrew, methods, methodMap, toggleFavorite } =
-    useAppStore();
-  const { showToast } = useToast();
-  const [method, setMethod] = useState<BrewMethodId>("v60");
-  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
-  const [dose, setDose] = useState(METHODS.v60.defaultCoffeeG);
-  const [ratio, setRatio] = useState(METHODS.v60.defaultRatio);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const appliedDefaultRatio = useRef(false);
+  const { hydrated, onboarded, settings, lastBrew, methods, methodMap } = useAppStore();
+  const toggleFavorite = useToggleFavorite();
+  const rows = Route.useLoaderData();
+  const recipes = useMemo(() => rows.map(toRecipe), [rows]);
+
+  const methodStats = useMemo(() => {
+    const counts = new Map<string, number>();
+    const durations = new Map<string, number>();
+    for (const recipe of recipes) {
+      counts.set(recipe.method, (counts.get(recipe.method) ?? 0) + 1);
+      if (!durations.has(recipe.method) && recipe.totalSec > 0) {
+        durations.set(recipe.method, recipe.totalSec);
+      }
+    }
+    return { counts, durations };
+  }, [recipes]);
+
+  const heroRecipe: Recipe | null = useMemo(() => {
+    if (lastBrew) {
+      const current = recipes.find((recipe) => recipe.id === lastBrew.recipeId);
+      if (current) return current;
+    }
+    // Fallback hero must be brewable: skip incomplete recipes with no dose or no steps.
+    const brewable = recipes.filter((recipe) => recipe.coffeeG > 0 && recipe.totalSec > 0);
+    return [...brewable].sort((a, b) => Number(b.favorite) - Number(a.favorite))[0] ?? null;
+  }, [recipes, lastBrew]);
+
+  const heroIsLast = Boolean(lastBrew && heroRecipe && lastBrew.recipeId === heroRecipe.id);
+
+  const recommendations = useMemo(
+    () =>
+      recipes
+        .filter(
+          (recipe) => recipe.id !== heroRecipe?.id && recipe.coffeeG > 0 && recipe.totalSec > 0,
+        )
+        .sort((a, b) => Number(b.favorite) - Number(a.favorite))
+        .slice(0, 4),
+    [recipes, heroRecipe?.id],
+  );
 
   useEffect(() => {
     if (hydrated && !onboarded) {
@@ -469,330 +377,155 @@ function HomePage() {
     }
   }, [hydrated, onboarded, navigate]);
 
-  useEffect(() => {
-    if (!hydrated || appliedDefaultRatio.current) return;
-    appliedDefaultRatio.current = true;
-    const preferred = Math.min(20, Math.max(8, settings.defaultRatio));
-    setRatio(preferred);
-  }, [hydrated, settings.defaultRatio]);
-
-  const methodRecipes = recipes.filter((recipe) => recipe.method === method);
-  const methodMeta = resolveMethod(methodMap, method);
-  const activeRecipe =
-    methodRecipes.find((recipe) => recipe.id === selectedRecipeId) ??
-    defaultRecipeFor(methodRecipes, lastBrew?.recipeId);
-
-  const waterMl = waterFor(dose, ratio);
-  const water = formatVolumeParts(waterMl, settings.unit);
-  const recommendations = recipes
-    .filter((recipe) => recipe.id !== lastBrew?.recipeId)
-    .sort((a, b) => Number(b.favorite) - Number(a.favorite))
-    .slice(0, 4);
-
-  const selectMethod = (nextMethod: BrewMethodId) => {
-    const nextRecipes = recipes.filter((recipe) => recipe.method === nextMethod);
-    const pick = defaultRecipeFor(nextRecipes, lastBrew?.recipeId);
-    const meta = resolveMethod(methodMap, nextMethod);
-    setMethod(nextMethod);
-    setSelectedRecipeId(null);
-    setDose(pick?.coffeeG ?? meta.defaultCoffeeG);
-    setRatio(pick?.ratio ?? meta.defaultRatio);
-  };
-
-  const selectRecipe = (recipe: Recipe) => {
-    setSelectedRecipeId(recipe.id);
-    setDose(recipe.coffeeG);
-    setRatio(recipe.ratio);
-  };
-
-  const startBrew = () => {
-    if (!activeRecipe) return;
-    primeAudio();
-    void navigate({
-      to: "/brew/$recipeId",
-      params: { recipeId: activeRecipe.id },
-      search: { dose, ratio, autostart: 1 },
-    });
-  };
-
-  const repeatLastBrew = () => {
-    if (!lastBrew) return;
-    primeAudio();
-    void navigate({
-      to: "/brew/$recipeId",
-      params: { recipeId: lastBrew.recipeId },
-      search: { dose: lastBrew.coffeeG, ratio: lastBrew.ratio, autostart: 1 },
-    });
-  };
+  const heroMethod = heroRecipe ? resolveMethod(methodMap, heroRecipe.method) : null;
+  const heroSpecs = heroRecipe
+    ? [
+        { label: "Biji", value: heroRecipe.bean || heroRecipe.origin || "—" },
+        { label: "Dosis", value: formatWeight(heroRecipe.coffeeG, settings.unit) },
+        { label: "Air", value: formatVolume(heroRecipe.waterMl, settings.unit) },
+        { label: "Rasio", value: formatRatio(heroRecipe.ratio) },
+        { label: "Suhu", value: `${heroRecipe.tempC}°C` },
+        { label: "Giling", value: heroRecipe.grind || "—" },
+      ]
+    : [];
 
   return (
     <AppShell nav>
-      <PageHeader
-        eyebrow={formatHomeDate()}
-        title="Selamat menyeduh"
-        subtitle="Siapkan rasio, ikuti timer, catat rasanya."
-      />
+      <div {...stylex.props(styles.root)}>
+        <header {...stylex.props(styles.header)}>
+          <h1 {...stylex.props(styles.greeting)}>{greetingForHour()}</h1>
+          <p {...stylex.props(styles.dateLine)}>{formatHomeDate()}</p>
+        </header>
 
-      <Screen noTop>
-        <section {...stylex.props(styles.quickCard)} aria-labelledby="quick-title">
-          <div {...stylex.props(styles.quickTop)}>
-            <h2 id="quick-title" {...stylex.props(styles.quickTitle)}>
-              Seduh cepat
-            </h2>
-            <p {...stylex.props(styles.quickSubtitle)}>
-              Ketuk baris di bawah untuk mengganti metode, resep, dosis, atau rasio.
-            </p>
-          </div>
+        <div {...stylex.props(styles.content)}>
+          {heroRecipe ? (
+            <section {...stylex.props(styles.hero)} aria-label="Seduhan berikutnya">
+              <h2 {...stylex.props(styles.heroName)}>{heroRecipe.name}</h2>
+              {heroMethod ? <p {...stylex.props(styles.heroMeta)}>{heroMethod.label}</p> : null}
 
-          {activeRecipe ? (
-            <>
-              <button
-                type="button"
-                {...stylex.props(styles.quickSummary)}
-                onClick={() => setSheetOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={sheetOpen}
-              >
-                <span {...stylex.props(styles.quickSummaryIcon)} aria-hidden="true">
-                  <MethodIcon method={activeRecipe.method} size={22} />
-                </span>
-                <span {...stylex.props(styles.quickSummaryCopy)}>
-                  <span {...stylex.props(styles.quickSummaryName)}>{activeRecipe.name}</span>
-                  <span {...stylex.props(styles.quickSummaryMeta)}>
-                    {formatWeight(dose, settings.unit)} · {formatRatio(ratio)}
-                  </span>
-                </span>
-                <CaretRight
-                  size={17}
-                  {...stylex.props(styles.quickSummaryChevron)}
-                  aria-hidden="true"
-                />
-              </button>
-
-              <div {...stylex.props(styles.output)}>
-                <div {...stylex.props(styles.outputTop)}>
-                  <span {...stylex.props(styles.outputLabel)}>Total air</span>
-                  <span {...stylex.props(styles.outputIcon)} aria-hidden="true">
-                    <Drop size={17} />
-                  </span>
-                </div>
-                <div {...stylex.props(styles.outputValueRow)}>
-                  <span {...stylex.props(styles.outputValue)}>{water.value}</span>
-                  <span {...stylex.props(styles.outputUnit)}>{water.unit}</span>
-                </div>
-                <span {...stylex.props(styles.outputEquation)}>
-                  {formatWeight(dose, settings.unit)} × {formatRatio(ratio)} ·{" "}
-                  {formatVolume(waterMl, settings.unit)} air
-                </span>
-              </div>
-
-              <div {...stylex.props(styles.ctaBlock)}>
-                <Button
-                  fullWidth
-                  size="lg"
-                  leadingIcon={<Play size={18} weight="fill" />}
-                  onClick={startBrew}
-                >
-                  Mulai Seduh
-                </Button>
-                {lastBrew ? (
-                  <button
-                    type="button"
-                    {...stylex.props(styles.repeatRow)}
-                    onClick={repeatLastBrew}
-                  >
-                    <Repeat size={14} aria-hidden="true" />
-                    <span {...stylex.props(styles.repeatLabel)}>
-                      Ulangi terakhir: {lastBrew.recipeName} ·{" "}
-                      {formatWeight(lastBrew.coffeeG, settings.unit)} ·{" "}
-                      {formatRatio(lastBrew.ratio)}
-                    </span>
-                  </button>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            <div {...stylex.props(styles.quickEmpty)}>
-              <span {...stylex.props(styles.quickEmptyIcon)} aria-hidden="true">
-                <MethodIcon method={method} size={22} />
-              </span>
-              <span {...stylex.props(styles.quickEmptyTitle)}>
-                Belum ada resep {methodMeta.shortLabel}
-              </span>
-              <p {...stylex.props(styles.quickEmptyCopy)}>
-                Buat resep pertama untuk metode ini, atau pilih metode lain yang sudah punya resep.
-              </p>
-              <div {...stylex.props(styles.ctaBlock)}>
-                <Button
-                  fullWidth
-                  leadingIcon={<Plus size={18} weight="bold" />}
-                  onClick={() => void navigate({ to: "/recipes/new" })}
-                >
-                  Buat resep
-                </Button>
-                <button
-                  type="button"
-                  {...stylex.props(styles.repeatRow)}
-                  onClick={() => setSheetOpen(true)}
-                  aria-haspopup="dialog"
-                  aria-expanded={sheetOpen}
-                >
-                  Pilih metode lain
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {lastBrew ? (
-          <section {...stylex.props(styles.section)}>
-            <SectionHeader title="Terakhir diseduh" actionLabel="Riwayat" actionTo="/history" />
-            <Link
-              to="/recipes/$recipeId"
-              params={{ recipeId: lastBrew.recipeId }}
-              {...stylex.props(styles.lastCard)}
-            >
-              <span {...stylex.props(styles.lastIcon)}>
-                <MethodIcon method={lastBrew.method} size={22} />
-              </span>
-              <span {...stylex.props(styles.lastCopy)}>
-                <span {...stylex.props(styles.lastName)}>{lastBrew.recipeName}</span>
-                <span {...stylex.props(styles.lastMeta)}>
-                  {lastBrew.bean} · {formatDateGroup(lastBrew.brewedAt)},{" "}
-                  {formatTimeOfDay(lastBrew.brewedAt)}
-                </span>
-              </span>
-              <span {...stylex.props(styles.lastRight)}>
-                <RatingStars value={lastBrew.rating} readOnly size="sm" />
-                <span {...stylex.props(styles.lastTime)}>
-                  {lastBrew.rating}/5 · {formatVolume(lastBrew.waterMl, settings.unit)}
-                </span>
-              </span>
-              <CaretRight size={17} {...stylex.props(styles.lastChevron)} aria-hidden="true" />
-            </Link>
-          </section>
-        ) : null}
-
-        <section {...stylex.props(styles.section)}>
-          <SectionHeader
-            title="Untuk dicoba"
-            subtitle="Resep pilihan dari koleksi Pekat Coffee"
-            actionLabel="Semua resep"
-            actionTo="/recipes"
-          />
-          <div {...stylex.props(styles.recRow)}>
-            {recommendations.map((recipe) => (
-              <RecipeCard
-                key={recipe.id}
-                recipe={recipe}
-                unit={settings.unit}
-                compact
-                onToggleFavorite={() => {
-                  toggleFavorite(recipe.id);
-                  showToast(recipe.favorite ? "Dihapus dari favorit" : "Disimpan ke favorit");
-                }}
-              />
-            ))}
-          </div>
-        </section>
-      </Screen>
-
-      <BottomSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        title="Atur seduhan"
-        description="Metode, resep, dosis, dan rasio sebelum mulai."
-        footer={
-          activeRecipe ? (
-            <Button
-              fullWidth
-              size="lg"
-              leadingIcon={<Play size={18} weight="fill" />}
-              onClick={startBrew}
-            >
-              Mulai Seduh
-            </Button>
-          ) : undefined
-        }
-      >
-        <div {...stylex.props(styles.methodRow)} role="group" aria-label="Pilih metode">
-          {methods.map((item) => {
-            const active = method === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => selectMethod(item.id)}
-                {...stylex.props(styles.method, active && styles.methodActive)}
-              >
-                <MethodIcon method={item.id} size={23} />
-                <span {...stylex.props(styles.methodLabel)}>{item.shortLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {activeRecipe ? (
-          <div {...stylex.props(styles.recipeRow)} role="group" aria-label="Pilih resep">
-            {methodRecipes.map((recipe) => (
-              <Chip
-                key={recipe.id}
-                size="sm"
-                selected={recipe.id === activeRecipe.id}
-                onClick={() => selectRecipe(recipe)}
-                ariaLabel={`Resep ${recipe.name}${recipe.isCustom ? "" : " (bawaan)"}`}
-              >
-                {recipe.isCustom ? recipe.name : `${recipe.name} · Dasar`}
-              </Chip>
-            ))}
-          </div>
-        ) : (
-          <p {...stylex.props(styles.sheetEmpty)}>
-            Belum ada resep {methodMeta.shortLabel}. Buat resep dulu di koleksi, atau pilih metode
-            lain di atas.
-          </p>
-        )}
-
-        {activeRecipe ? (
-          <div {...stylex.props(styles.sheetForm)}>
-            <NumberField
-              label="Dosis kopi"
-              value={dose}
-              onChange={setDose}
-              min={5}
-              max={100}
-              step={1}
-              suffix="g"
-              hint="5–100 g"
-              ariaLabel="Dosis kopi dalam gram"
-            />
-
-            <div {...stylex.props(styles.ratioBlock)}>
-              <div {...stylex.props(styles.chipRow)}>
-                {PRESET_RATIOS.map((preset) => (
-                  <Chip key={preset} selected={ratio === preset} onClick={() => setRatio(preset)}>
-                    {formatRatio(preset)}
-                  </Chip>
+              <div {...stylex.props(styles.specGrid)} aria-label="Spesifikasi seduhan">
+                {heroSpecs.map((spec) => (
+                  <div key={spec.label} {...stylex.props(styles.specCell)}>
+                    <span {...stylex.props(styles.specLabel)}>{spec.label}</span>
+                    <span {...stylex.props(styles.specValue)}>{spec.value}</span>
+                  </div>
                 ))}
               </div>
-              <Slider
-                label="Rasio"
-                min={5}
-                max={25}
-                step={1}
-                value={ratio}
-                onChange={setRatio}
-                valueLabel={formatRatio(ratio)}
-              />
-              <span {...stylex.props(styles.ratioCaption)}>
-                {formatWeight(dose, settings.unit)} kopi → {formatVolume(waterMl, settings.unit)}{" "}
-                air
-              </span>
+
+              {heroIsLast && lastBrew ? (
+                <div {...stylex.props(styles.lastMeta)}>
+                  <RatingStars value={lastBrew.rating} readOnly size="sm" />
+                  <span {...stylex.props(styles.lastMetaText)}>
+                    {formatDateGroup(lastBrew.brewedAt)} · {formatTimeOfDay(lastBrew.brewedAt)}
+                  </span>
+                </div>
+              ) : null}
+
+              <Link
+                to="/brew/$recipeId"
+                params={{ recipeId: heroRecipe.id }}
+                search={{
+                  dose: heroRecipe.coffeeG,
+                  ratio: heroRecipe.ratio,
+                  autostart: 1,
+                  beanId: heroRecipe.beanId ?? undefined,
+                  bean: heroRecipe.bean,
+                }}
+                {...stylex.props(styles.cta)}
+              >
+                Mulai Seduh
+                <span {...stylex.props(styles.ctaTime)}>· {formatTimer(heroRecipe.totalSec)}</span>
+                <ArrowRight size={ICON_SIZE.mdPlus} weight="bold" aria-hidden="true" />
+              </Link>
+
+              <div {...stylex.props(styles.heroLinks)}>
+                <Link
+                  to="/recipes/$recipeId"
+                  params={{ recipeId: heroRecipe.id }}
+                  {...stylex.props(styles.textLink)}
+                >
+                  Resep lengkap
+                </Link>
+                {heroIsLast ? (
+                  <Link to="/history" {...stylex.props(styles.textLink)}>
+                    Riwayat seduh
+                  </Link>
+                ) : null}
+              </div>
+            </section>
+          ) : (
+            <section {...stylex.props(styles.hero)} aria-label="Mulai seduh pertama">
+              <h2 {...stylex.props(styles.heroName)}>Belum ada resep</h2>
+              <p {...stylex.props(styles.heroMeta)}>
+                Buat resep pertamamu — timer Pekat akan memandu tiap tahap sampai selesai.
+              </p>
+              <Link to="/recipes/new" {...stylex.props(styles.cta)}>
+                Buat resep pertama
+                <ArrowRight size={ICON_SIZE.mdPlus} weight="bold" aria-hidden="true" />
+              </Link>
+            </section>
+          )}
+
+          <section {...stylex.props(styles.section)}>
+            <div {...stylex.props(styles.sectionHead)}>
+              <h2 {...stylex.props(styles.sectionTitle)}>Metode seduh</h2>
+              <Link to="/recipes" {...stylex.props(styles.sectionAction)}>
+                Semua resep
+              </Link>
             </div>
-          </div>
-        ) : null}
-      </BottomSheet>
+            <ul {...stylex.props(styles.grid)}>
+              {methods.map((item, index) => {
+                const count = methodStats.counts.get(item.id) ?? 0;
+                const durationSec = methodStats.durations.get(item.id);
+                const isOrphanCell = index === methods.length - 1 && methods.length % 2 === 1;
+                return (
+                  <li key={item.id} {...stylex.props(isOrphanCell && styles.gridFull)}>
+                    <Link to="/recipes" search={{ method: item.id }} {...stylex.props(styles.tile)}>
+                      <span {...stylex.props(styles.tileIcon)} aria-hidden="true">
+                        <MethodIcon method={item.id} size={ICON_SIZE.xlPlus} />
+                      </span>
+                      <span {...stylex.props(styles.tileName, count === 0 && styles.tileNameEmpty)}>
+                        {item.label}
+                      </span>
+                      {item.description ? (
+                        <span {...stylex.props(styles.tileDesc)}>{item.description}</span>
+                      ) : null}
+                      <span {...stylex.props(styles.tileMeta)}>
+                        {count > 0
+                          ? `${count} resep${durationSec ? ` · ${formatDurationCompact(durationSec)}` : ""}`
+                          : "Belum ada resep"}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {recommendations.length > 0 ? (
+            <section {...stylex.props(styles.section)}>
+              <div {...stylex.props(styles.sectionHead)}>
+                <h2 {...stylex.props(styles.sectionTitle)}>Untuk dicoba</h2>
+                <Link to="/recipes" {...stylex.props(styles.sectionAction)}>
+                  Semua resep
+                </Link>
+              </div>
+              <div {...stylex.props(styles.rowList, glass.panel)}>
+                {recommendations.map((recipe) => (
+                  <RecipeCard
+                    key={recipe.id}
+                    recipe={recipe}
+                    unit={settings.unit}
+                    onToggleFavorite={() => {
+                      void toggleFavorite(recipe);
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </AppShell>
   );
 }

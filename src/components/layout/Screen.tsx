@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 
-import { colors, space } from "#/styles/tokens.stylex";
+import { colors, homeColors, space } from "#/styles/tokens.stylex";
 
 const styles = stylex.create({
   screen: {
@@ -14,6 +14,8 @@ const styles = stylex.create({
   },
   canvas: {
     backgroundColor: colors.canvas,
+    backgroundImage: `linear-gradient(${homeColors.gridLine} 1px, transparent 1px), linear-gradient(90deg, ${homeColors.gridLine} 1px, transparent 1px)`,
+    backgroundSize: "24px 24px",
   },
   focus: {
     backgroundColor: colors.focusCanvas,

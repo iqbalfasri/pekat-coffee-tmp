@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { methodInputSchema, type MethodInput } from "#/lib/contract/method";
+import {
+  methodInputSchema,
+  methodUpdate,
+  type MethodInput,
+  type MethodUpdate,
+} from "#/lib/contract/method";
 import {
   createMethod,
   getMethod,
@@ -15,6 +20,16 @@ import { authMiddleware } from "#/server/middleware";
 
 function parseMethodInput(data: unknown): MethodInput {
   const parsed = methodInputSchema.safeParse(data);
+
+  if (!parsed.success) {
+    throw new HttpError(422, "Input tidak valid", parsed.error.issues);
+  }
+
+  return parsed.data;
+}
+
+function parseMethodUpdate(data: unknown): MethodUpdate {
+  const parsed = methodUpdate.safeParse(data);
 
   if (!parsed.success) {
     throw new HttpError(422, "Input tidak valid", parsed.error.issues);
@@ -69,12 +84,12 @@ export const getMethodFn = createServerFn({ method: "GET" })
 export const createMethodFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(parseMethodInput)
-  .handler(async ({ data }: { data: MethodInput }) => {
+  .handler(async ({ data, context }) => {
     if (await methodSlugIsExist(data.slug)) {
       throw new HttpError(409, "Slug metode sudah dipakai");
     }
 
-    const created = await createMethod(data);
+    const created = await createMethod({ ...data, userId: context.session.user.id });
     if (!created) {
       throw new HttpError(409, "Slug metode sudah dipakai");
     }
@@ -89,10 +104,10 @@ export const updateMethodFn = createServerFn({ method: "POST" })
       throw new HttpError(400, "ID metode tidak boleh kosong");
     }
 
-    return { id: input.id, data: parseMethodInput(input.data) };
+    return { id: input.id, data: parseMethodUpdate(input.data) };
   })
-  .handler(async ({ data }: { data: { id: string; data: MethodInput } }) => {
-    const updated = await updateMethod(data.id, data.data);
+  .handler(async ({ data, context }) => {
+    const updated = await updateMethod(data.id, data.data, context.session.user.id);
     if (!updated) {
       throw new HttpError(404, "Metode tidak ditemukan");
     }
@@ -108,8 +123,8 @@ export const deleteMethodFn = createServerFn({ method: "POST" })
     }
     return data;
   })
-  .handler(async ({ data }: { data: { id: string } }) => {
-    const deleted = await softDeleteMethod(data.id);
+  .handler(async ({ data, context }) => {
+    const deleted = await softDeleteMethod(data.id, context.session.user.id);
     if (!deleted) {
       throw new HttpError(404, "Metode tidak ditemukan");
     }

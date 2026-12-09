@@ -9,6 +9,12 @@ import type { Json } from "./json";
 
 export const methodInputSchema = createInsertSchema(methodSchema, {
   slug: z.string().trim().min(1).regex(SLUG_PATTER),
+}).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+  userId: true,
 });
 
 export const methodUpdate = methodInputSchema.partial();

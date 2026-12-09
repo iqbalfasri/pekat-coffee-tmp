@@ -1,13 +1,15 @@
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import {
   HeartIcon as Heart,
   PlusIcon as Plus,
   MagnifyingGlassIcon as MagnifyingGlass,
   MagnifyingGlassMinusIcon as MagnifyingGlassMinus,
   WarningCircleIcon as WarningCircle,
-  XIcon as X,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
@@ -16,16 +18,15 @@ import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { PageHeader } from "#/components/layout/TopBar";
 import { RecipeCard } from "#/components/recipe/RecipeCard";
-import { Button } from "#/components/ui/Button";
 import { Chip } from "#/components/ui/Chip";
-import { EmptyState } from "#/components/ui/EmptyState";
-import { TextField } from "#/components/ui/TextField";
 import { resolveMethod } from "#/data/methods";
-import { getRecipesFn, updateRecipeFn } from "#/functions/recipe.functions";
+import { getRecipesFn } from "#/functions/recipe.functions";
+import { useToggleFavorite } from "#/hooks/useToggleFavorite";
+import { ICON_SIZE } from "#/lib/constant";
 import { toRecipe } from "#/lib/recipe";
-import type { BrewMethodId, Recipe } from "#/lib/types";
+import type { BrewMethodId } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
-import { useToast } from "#/providers/ToastProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   duration,
@@ -40,6 +41,10 @@ import {
 export const Route = createFileRoute("/recipes/")({
   component: RecipesPage,
   errorComponent: RecipesError,
+  validateSearch: (search: Record<string, unknown>): { method?: string } => ({
+    method:
+      typeof search.method === "string" && search.method.length > 0 ? search.method : undefined,
+  }),
   loader: async () => await getRecipesFn(),
 });
 
@@ -84,8 +89,13 @@ const styles = stylex.create({
   list: {
     display: "flex",
     flexDirection: "column",
-    gap: space.md,
-    paddingBottom: space["5xl"],
+    marginBottom: space["5xl"],
+    paddingInline: space.md,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    overflow: "hidden",
   },
   fab: {
     position: "fixed",
@@ -97,7 +107,7 @@ const styles = stylex.create({
     gap: "7px",
     height: "52px",
     paddingInline: space.xl,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
     backgroundColor: colors.accent,
     color: colors.onAccent,
     borderWidth: 1,
@@ -114,18 +124,6 @@ const styles = stylex.create({
     },
     ":active": {
       transform: "scale(0.96)",
-    },
-  },
-  clear: {
-    display: "grid",
-    placeItems: "center",
-    width: "28px",
-    height: "28px",
-    borderRadius: radius.full,
-    color: colors.textMuted,
-    ":hover": {
-      backgroundColor: colors.surfaceMuted,
-      color: colors.textPrimary,
     },
   },
 });
@@ -147,14 +145,10 @@ function RecipesError({ error, reset }: ErrorComponentProps) {
       <PageHeader title="Resep" eyebrow="Koleksi Pekat Coffee" />
       <Screen noTop>
         <EmptyState
-          icon={<WarningCircle size={28} />}
+          icon={<WarningCircle size={ICON_SIZE["3xl"]} />}
           title="Gagal memuat resep"
           description={message}
-          action={
-            <Button variant="secondary" onClick={retry}>
-              Coba lagi
-            </Button>
-          }
+          actions={<Button variant="secondary" label="Coba lagi" onClick={retry} />}
         />
       </Screen>
     </AppShell>
@@ -162,15 +156,25 @@ function RecipesError({ error, reset }: ErrorComponentProps) {
 }
 
 function RecipesPage() {
-  const router = useRouter();
+  const navigate = useNavigate();
+  const search = Route.useSearch();
   const { settings, methods, methodMap } = useAppStore();
-  const { showToast } = useToast();
+  const toggleFavorite = useToggleFavorite();
   const [query, setQuery] = useState("");
-  const [method, setMethod] = useState<BrewMethodId | "all">("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
 
   const rows = Route.useLoaderData();
   const recipes = useMemo(() => rows.map(toRecipe), [rows]);
+  const method = search.method && methodMap[search.method] ? search.method : "all";
+  const activeMethodLabel = method === "all" ? null : resolveMethod(methodMap, method).label;
+
+  const setMethodFilter = (next: BrewMethodId | "all") => {
+    void navigate({
+      to: "/recipes",
+      search: next === "all" ? {} : { method: next },
+      replace: true,
+    });
+  };
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -181,8 +185,6 @@ function RecipesPage() {
       const methodLabel = resolveMethod(methodMap, recipe.method).label.toLowerCase();
       return (
         recipe.name.toLowerCase().includes(normalized) ||
-        recipe.bean.toLowerCase().includes(normalized) ||
-        recipe.origin.toLowerCase().includes(normalized) ||
         methodLabel.includes(normalized) ||
         recipe.notes.some((note) => note.toLowerCase().includes(normalized))
       );
@@ -194,48 +196,27 @@ function RecipesPage() {
 
   const resetFilters = () => {
     setQuery("");
-    setMethod("all");
     setFavoritesOnly(false);
-  };
-
-  const toggleFavorite = async (recipe: Recipe) => {
-    try {
-      await updateRecipeFn({ data: { id: recipe.id, data: { favorite: !recipe.favorite } } });
-      showToast(recipe.favorite ? "Dihapus dari favorit" : "Disimpan ke favorit");
-      await router.invalidate();
-    } catch (error) {
-      console.error("Gagal memperbarui favorit:", error);
-      showToast("Gagal memperbarui favorit.", { variant: "danger" });
-    }
+    setMethodFilter("all");
   };
 
   return (
     <AppShell nav>
       <PageHeader
-        title="Resep"
+        title={activeMethodLabel ?? "Resep"}
         subtitle={`${recipes.length} resep · ${favoriteCount} favorit`}
         eyebrow="Koleksi Pekat Coffee"
       />
       <Screen noTop>
         <div {...stylex.props(styles.searchWrap)}>
-          <TextField
-            aria-label="Cari resep"
-            placeholder="Cari resep, biji, atau metode"
+          <TextInput
+            label="Cari resep"
+            isLabelHidden
+            placeholder="Cari resep, metode, atau catatan"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            leadingIcon={<MagnifyingGlass size={18} />}
-            trailing={
-              query ? (
-                <button
-                  type="button"
-                  aria-label="Hapus pencarian"
-                  onClick={() => setQuery("")}
-                  {...stylex.props(styles.clear)}
-                >
-                  <X size={15} weight="bold" />
-                </button>
-              ) : null
-            }
+            onChange={setQuery}
+            startIcon={<MagnifyingGlass size={ICON_SIZE.md} />}
+            hasClear
           />
         </div>
 
@@ -243,15 +224,15 @@ function RecipesPage() {
           <Chip
             selected={method === "all" && !favoritesOnly}
             onClick={() => {
-              setMethod("all");
               setFavoritesOnly(false);
+              setMethodFilter("all");
             }}
           >
             Semua
           </Chip>
           <Chip
             selected={favoritesOnly}
-            icon={<Heart size={14} />}
+            icon={<Heart size={ICON_SIZE.xs} />}
             onClick={() => setFavoritesOnly((current) => !current)}
           >
             Favorit
@@ -260,10 +241,10 @@ function RecipesPage() {
             <Chip
               key={item.id}
               selected={method === item.id}
-              icon={<MethodIcon method={item.id} size={15} />}
+              icon={<MethodIcon method={item.id} size={ICON_SIZE.xsPlus} />}
               onClick={() => {
-                setMethod(item.id);
                 setFavoritesOnly(false);
+                setMethodFilter(item.id);
               }}
             >
               {item.shortLabel}
@@ -283,7 +264,7 @@ function RecipesPage() {
         </div>
 
         {filtered.length > 0 ? (
-          <div {...stylex.props(styles.list)}>
+          <div {...stylex.props(styles.list, glass.panel)}>
             {[...filtered]
               .sort((a, b) => Number(b.favorite) - Number(a.favorite))
               .map((recipe) => (
@@ -299,20 +280,16 @@ function RecipesPage() {
           </div>
         ) : (
           <EmptyState
-            icon={<MagnifyingGlassMinus size={28} />}
+            icon={<MagnifyingGlassMinus size={ICON_SIZE["3xl"]} />}
             title="Resep tidak ditemukan"
             description="Coba kata kunci lain, ganti metode, atau reset semua filter."
-            action={
-              <Button variant="secondary" onClick={resetFilters}>
-                Reset filter
-              </Button>
-            }
+            actions={<Button variant="secondary" label="Reset filter" onClick={resetFilters} />}
           />
         )}
       </Screen>
 
       <Link to="/recipes/new" {...stylex.props(styles.fab)}>
-        <Plus size={19} weight="bold" />
+        <Plus size={ICON_SIZE.mdPlus} weight="bold" />
         Buat resep
       </Link>
     </AppShell>

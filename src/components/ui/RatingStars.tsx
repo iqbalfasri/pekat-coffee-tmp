@@ -1,6 +1,7 @@
 import { StarIcon as Star } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
+import { useRef } from "react";
+import type { KeyboardEvent } from "react";
 
 import { colors, duration, fonts, fontSizes, fontWeights, space } from "#/styles/tokens.stylex";
 
@@ -38,9 +39,6 @@ const styles = stylex.create({
   active: {
     color: colors.secondary,
   },
-  sm: { width: "18px", height: "18px" },
-  md: { width: "22px", height: "22px" },
-  lg: { width: "30px", height: "30px" },
   readonly: {
     cursor: "default",
   },
@@ -66,8 +64,8 @@ export function RatingStars({
   size = "md",
   showValue = false,
 }: RatingStarsProps) {
-  const groupId = useId();
   const stars = [1, 2, 3, 4, 5];
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   if (readOnly) {
     return (
@@ -85,15 +83,40 @@ export function RatingStars({
     );
   }
 
+  const focusedStar = value > 0 ? value : 1;
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") next = Math.min(5, value + 1);
+    else if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = Math.max(1, value - 1);
+    else if (event.key === "Home") next = 1;
+    else if (event.key === "End") next = 5;
+    if (next === null) return;
+
+    event.preventDefault();
+    onChange?.(next);
+    buttonRefs.current[next - 1]?.focus();
+  };
+
   return (
-    <div {...stylex.props(styles.root)} role="radiogroup" aria-labelledby={groupId}>
+    <div
+      {...stylex.props(styles.root)}
+      role="radiogroup"
+      aria-label="Rating"
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+    >
       {stars.map((star) => (
         <button
           key={star}
+          ref={(element) => {
+            buttonRefs.current[star - 1] = element;
+          }}
           type="button"
           role="radio"
           aria-checked={value === star}
           aria-label={`${star} bintang`}
+          tabIndex={star === focusedStar ? 0 : -1}
           onClick={() => onChange?.(star)}
           {...stylex.props(styles.button, star <= value && styles.active)}
         >

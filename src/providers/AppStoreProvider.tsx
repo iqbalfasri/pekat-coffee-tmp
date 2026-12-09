@@ -1,17 +1,8 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { METHOD_LIST } from "#/data/methods";
 import { snapshotRecipe } from "#/lib/brew";
-import { applyTheme } from "#/lib/theme";
 import type { BrewLog, BrewMethodId, MethodDraft, MethodMeta, Recipe, Settings } from "#/lib/types";
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +16,44 @@ export const DEFAULT_SETTINGS: Settings = {
     time: "14:00",
   },
 };
+
+const STORAGE_KEY = "pekat:v1";
+
+interface PersistedState {
+  onboarded: boolean;
+  settings: Settings;
+  customMethods: MethodMeta[];
+}
+
+function loadPersistedState(): PersistedState | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const customMethods = Array.isArray(parsed.customMethods)
+      ? parsed.customMethods.filter(
+          (method): method is MethodMeta =>
+            typeof method?.id === "string" && typeof method?.label === "string",
+        )
+      : [];
+
+    return {
+      onboarded: parsed.onboarded === true,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...parsed.settings,
+        caffeineReminder: {
+          ...DEFAULT_SETTINGS.caffeineReminder,
+          ...parsed.settings?.caffeineReminder,
+        },
+      },
+      customMethods,
+    };
+  } catch {
+    return null;
+  }
+}
 
 interface AppStoreValue {
   hydrated: boolean;
@@ -52,35 +81,45 @@ interface AppStoreValue {
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
 
-const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const [hydrated] = useState<boolean>(() => typeof window !== "undefined");
+  const [hydrated, setHydrated] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [customMethods, setCustomMethods] = useState<MethodMeta[]>([]);
   const [brews, setBrews] = useState<BrewLog[]>([]);
 
-  const methods = useMemo(() => [...METHOD_LIST, ...customMethods], [customMethods]);
-  const methodMap = useMemo(
-    () =>
-      Object.fromEntries(methods.map((method) => [method.id, method])) as Record<
-        BrewMethodId,
-        MethodMeta
-      >,
-    [methods],
-  );
+  useEffect(() => {
+    const persisted = loadPersistedState();
+    // localStorage is only readable after mount, so SSR must keep the defaults.
+    /* oxlint-disable react/set-state-in-effect */
+    if (persisted) {
+      setOnboarded(persisted.onboarded);
+      setSettings(persisted.settings);
+      setCustomMethods(persisted.customMethods);
+    }
+    setHydrated(true);
+    /* oxlint-enable react/set-state-in-effect */
+  }, []);
 
-  useIsomorphicLayoutEffect(() => {
-    if (typeof window === "undefined") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => applyTheme(settings.theme, media.matches);
-    apply();
-    if (settings.theme !== "system") return;
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, [settings.theme]);
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ onboarded, settings, customMethods }),
+      );
+    } catch {
+      // Storage unavailable (private mode, quota). Settings just won't persist.
+    }
+  }, [hydrated, onboarded, settings, customMethods]);
+
+  const methods = useMemo(() => [...METHOD_LIST, ...customMethods], [customMethods]);
+  const methodMap = useMemo(() => {
+    const map: Record<string, MethodMeta> = {};
+    for (const method of methods) map[method.id] = method;
+    return map;
+  }, [methods]);
 
   const completeOnboarding = useCallback(() => {
     setOnboarded(true);

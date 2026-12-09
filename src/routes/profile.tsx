@@ -1,3 +1,10 @@
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Switch } from "@astryxdesign/core/Switch";
 import {
   CaretRightIcon as CaretRight,
   CompassIcon as Compass,
@@ -13,27 +20,21 @@ import * as stylex from "@stylexjs/stylex";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import { Avatar } from "#/components/brand/Avatar";
+import { BeanForm } from "#/components/bean/BeanForm";
 import { MethodIcon } from "#/components/brand/MethodIcon";
 import { AppShell } from "#/components/layout/AppShell";
 import { Screen } from "#/components/layout/Screen";
 import { PageHeader } from "#/components/layout/TopBar";
 import { AddMethodSheet } from "#/components/method/AddMethodSheet";
-import { BottomSheet } from "#/components/ui/BottomSheet";
-import { Button } from "#/components/ui/Button";
-import { Chip } from "#/components/ui/Chip";
-import { IconButton } from "#/components/ui/IconButton";
 import { SectionHeader } from "#/components/ui/SectionHeader";
-import { SegmentedControl } from "#/components/ui/SegmentedControl";
-import { Switch } from "#/components/ui/Switch";
-import { TextField } from "#/components/ui/TextField";
-import { createBeanFn, deleteBeanFn, listBeansFn } from "#/functions/bean.functions";
-import type { BeanRow } from "#/lib/contract/bean";
+import { useBeans } from "#/hooks/useBeans";
+import { ICON_SIZE } from "#/lib/constant";
 import { formatRatio } from "#/lib/format";
 import type { MethodMeta, RoastLevel, ThemeMode, UnitPreference } from "#/lib/types";
 import { useAppStore } from "#/providers/AppStoreProvider";
 import { useAuth } from "#/providers/AuthProvider";
 import { useToast } from "#/providers/ToastProvider";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   fonts,
@@ -171,7 +172,8 @@ const styles = stylex.create({
   timeInput: {
     height: "40px",
     paddingInline: space.md,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.glass,
+    backdropFilter: "blur(12px) saturate(1.04)",
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
@@ -361,17 +363,17 @@ const THEME_OPTIONS = [
   {
     value: "system" as const,
     label: "Sistem",
-    icon: <DeviceMobile size={15} />,
+    icon: <DeviceMobile size={ICON_SIZE.xsPlus} />,
   },
   {
     value: "light" as const,
     label: "Terang",
-    icon: <Sun size={15} />,
+    icon: <Sun size={ICON_SIZE.xsPlus} />,
   },
   {
     value: "dark" as const,
     label: "Gelap",
-    icon: <Moon size={15} />,
+    icon: <Moon size={ICON_SIZE.xsPlus} />,
   },
 ];
 
@@ -379,8 +381,6 @@ const UNIT_OPTIONS = [
   { value: "metric" as const, label: "Metrik (g/ml)" },
   { value: "imperial" as const, label: "Imperial (oz)" },
 ];
-
-const ROAST_LEVELS: RoastLevel[] = ["Light", "Medium-Light", "Medium", "Medium-Dark", "Dark"];
 
 function ProfilePage() {
   const navigate = useNavigate();
@@ -392,7 +392,7 @@ function ProfilePage() {
   const [addMethodOpen, setAddMethodOpen] = useState(false);
   const [methodToDelete, setMethodToDelete] = useState<MethodMeta | null>(null);
   const [signingOut, setSigningOut] = useState(false);
-  const [beans, setBeans] = useState<BeanRow[]>([]);
+  const { beans, createBean, deleteBean } = useBeans();
   const [addBeanOpen, setAddBeanOpen] = useState(false);
   const [beanName, setBeanName] = useState("");
   const [beanOrigin, setBeanOrigin] = useState("");
@@ -407,24 +407,6 @@ function ProfilePage() {
     openAuth();
   }, [ready, session, openAuth]);
 
-  useEffect(() => {
-    if (!session) return;
-
-    let cancelled = false;
-    listBeansFn()
-      .then((rows) => {
-        if (!cancelled) setBeans(rows);
-        return;
-      })
-      .catch((error: unknown) => {
-        console.error("Gagal memuat bean:", error);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
-
   const saveBean = async () => {
     if (!beanName.trim()) {
       showToast("Nama bean wajib diisi.", { variant: "warning" });
@@ -433,15 +415,11 @@ function ProfilePage() {
 
     setSavingBean(true);
     try {
-      const created = await createBeanFn({
-        data: {
-          name: beanName.trim(),
-          origin: beanOrigin.trim() || null,
-          roast: beanRoast,
-        },
+      await createBean({
+        name: beanName.trim(),
+        origin: beanOrigin.trim() || null,
+        roast: beanRoast,
       });
-
-      setBeans((current) => [created, ...current]);
       setBeanName("");
       setBeanOrigin("");
       setBeanRoast("Medium");
@@ -457,8 +435,7 @@ function ProfilePage() {
 
   const removeBean = async (id: string) => {
     try {
-      await deleteBeanFn({ data: { id } });
-      setBeans((current) => current.filter((item) => item.id !== id));
+      await deleteBean(id);
       showToast("Bean dihapus.");
     } catch (error) {
       console.error("Gagal menghapus bean:", error);
@@ -527,7 +504,7 @@ function ProfilePage() {
       <Screen noTop>
         <section>
           <SectionHeader title="Akun" subtitle="Masuk dengan kode verifikasi email." />
-          <div {...stylex.props(styles.card)}>
+          <div {...stylex.props(styles.card, glass.panel)}>
             {session ? (
               <div {...stylex.props(styles.accountRow)}>
                 <Avatar name={session.user.name || session.user.email} />
@@ -540,11 +517,10 @@ function ProfilePage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  loading={signingOut}
+                  isLoading={signingOut}
+                  label="Keluar"
                   onClick={() => void handleSignOut()}
-                >
-                  Keluar
-                </Button>
+                />
               </div>
             ) : (
               <div {...stylex.props(styles.accountRow)}>
@@ -554,15 +530,13 @@ function ProfilePage() {
                     Masuk dengan kode verifikasi email.
                   </span>
                 </div>
-                <Button size="sm" onClick={openAuth}>
-                  Masuk
-                </Button>
+                <Button size="sm" variant="primary" label="Masuk" onClick={openAuth} />
               </div>
             )}
           </div>
         </section>
 
-        <section {...stylex.props(styles.profileCard)}>
+        <section {...stylex.props(styles.profileCard, glass.panel)}>
           <div {...stylex.props(styles.stats)}>
             <div {...stylex.props(styles.stat)}>
               <span {...stylex.props(styles.statValue)}>{brews.length}</span>
@@ -584,7 +558,7 @@ function ProfilePage() {
             title="Metode seduh"
             subtitle="Tambahkan alat atau metode yang kamu pakai."
           />
-          <div {...stylex.props(styles.card)}>
+          <div {...stylex.props(styles.card, glass.panel)}>
             {customMethods.length === 0 ? (
               <div {...stylex.props(styles.methodEmpty)}>
                 <span {...stylex.props(styles.methodEmptyTitle)}>Belum ada metode kustom</span>
@@ -598,7 +572,7 @@ function ProfilePage() {
                   {index > 0 ? <div {...stylex.props(styles.divider)} /> : null}
                   <div {...stylex.props(styles.accountRow)}>
                     <span {...stylex.props(styles.actionIcon)} aria-hidden="true">
-                      <MethodIcon method={method.id} size={19} />
+                      <MethodIcon method={method.id} size={ICON_SIZE.mdPlus} />
                     </span>
                     <div {...stylex.props(styles.accountCopy)}>
                       <span {...stylex.props(styles.accountTitle)}>{method.label}</span>
@@ -611,7 +585,7 @@ function ProfilePage() {
                       size="sm"
                       label={`Hapus metode ${method.label}`}
                       variant="ghost"
-                      icon={<Trash size={17} />}
+                      icon={<Trash size={ICON_SIZE.smPlus} />}
                       onClick={() => requestDeleteMethod(method)}
                     />
                   </div>
@@ -625,7 +599,7 @@ function ProfilePage() {
               {...stylex.props(styles.actionRow)}
             >
               <span {...stylex.props(styles.actionIcon)}>
-                <Plus size={19} />
+                <Plus size={ICON_SIZE.mdPlus} />
               </span>
               <span {...stylex.props(styles.actionCopy)}>
                 <span {...stylex.props(styles.actionTitle)}>Tambah metode</span>
@@ -633,14 +607,21 @@ function ProfilePage() {
                   Atur dosis, rasio, suhu, dan gilingan default.
                 </span>
               </span>
-              <CaretRight size={17} {...stylex.props(styles.actionChevron)} aria-hidden="true" />
+              <CaretRight
+                size={ICON_SIZE.smPlus}
+                {...stylex.props(styles.actionChevron)}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </section>
 
         <section {...stylex.props(styles.section)}>
-          <SectionHeader title="Bean kopi" subtitle="Simpan biji kopi untuk dipakai di resep." />
-          <div {...stylex.props(styles.card)}>
+          <SectionHeader
+            title="Bean kopi"
+            subtitle="Simpan biji kopi untuk dipakai saat menyeduh."
+          />
+          <div {...stylex.props(styles.card, glass.panel)}>
             {!session ? (
               <div {...stylex.props(styles.accountRow)}>
                 <div {...stylex.props(styles.accountCopy)}>
@@ -649,9 +630,7 @@ function ProfilePage() {
                     Bean hanya bisa ditambahkan saat kamu sudah masuk.
                   </span>
                 </div>
-                <Button size="sm" onClick={openAuth}>
-                  Masuk
-                </Button>
+                <Button size="sm" variant="primary" label="Masuk" onClick={openAuth} />
               </div>
             ) : (
               <>
@@ -659,7 +638,7 @@ function ProfilePage() {
                   <div {...stylex.props(styles.methodEmpty)}>
                     <span {...stylex.props(styles.methodEmptyTitle)}>Belum ada bean</span>
                     <span {...stylex.props(styles.methodEmptyCopy)}>
-                      Tambahkan bean agar bisa dipilih saat membuat resep.
+                      Tambahkan bean agar bisa dipilih saat mulai atau mencatat seduhan.
                     </span>
                   </div>
                 ) : (
@@ -678,7 +657,7 @@ function ProfilePage() {
                           size="sm"
                           label={`Hapus bean ${item.name}`}
                           variant="ghost"
-                          icon={<Trash size={17} />}
+                          icon={<Trash size={ICON_SIZE.smPlus} />}
                           onClick={() => void removeBean(item.id)}
                         />
                       </div>
@@ -692,7 +671,7 @@ function ProfilePage() {
                   {...stylex.props(styles.actionRow)}
                 >
                   <span {...stylex.props(styles.actionIcon)}>
-                    <Plus size={19} />
+                    <Plus size={ICON_SIZE.mdPlus} />
                   </span>
                   <span {...stylex.props(styles.actionCopy)}>
                     <span {...stylex.props(styles.actionTitle)}>Tambah bean</span>
@@ -701,7 +680,7 @@ function ProfilePage() {
                     </span>
                   </span>
                   <CaretRight
-                    size={17}
+                    size={ICON_SIZE.smPlus}
                     {...stylex.props(styles.actionChevron)}
                     aria-hidden="true"
                   />
@@ -716,25 +695,42 @@ function ProfilePage() {
             title="Preferensi"
             subtitle="Pekat Coffee menyesuaikan tampilan dan hitungan."
           />
-          <div {...stylex.props(styles.card)}>
+          <div {...stylex.props(styles.card, glass.panel)}>
             <div {...stylex.props(styles.group)}>
               <span {...stylex.props(styles.groupLabel)}>Satuan</span>
-              <SegmentedControl<UnitPreference>
-                options={UNIT_OPTIONS}
+              <SegmentedControl
+                label="Satuan pengukuran"
                 value={settings.unit}
-                onChange={setUnit}
-                ariaLabel="Satuan pengukuran"
-              />
+                onChange={(value) => setUnit(value as UnitPreference)}
+                layout="fill"
+              >
+                {UNIT_OPTIONS.map((option) => (
+                  <SegmentedControlItem
+                    key={option.value}
+                    value={option.value}
+                    label={option.label}
+                  />
+                ))}
+              </SegmentedControl>
             </div>
             <div {...stylex.props(styles.divider)} />
             <div {...stylex.props(styles.group)}>
               <span {...stylex.props(styles.groupLabel)}>Tema tampilan</span>
-              <SegmentedControl<ThemeMode>
-                options={THEME_OPTIONS}
+              <SegmentedControl
+                label="Tema tampilan"
                 value={settings.theme}
-                onChange={setTheme}
-                ariaLabel="Tema tampilan"
-              />
+                onChange={(value) => setTheme(value as ThemeMode)}
+                layout="fill"
+              >
+                {THEME_OPTIONS.map((option) => (
+                  <SegmentedControlItem
+                    key={option.value}
+                    value={option.value}
+                    label={option.label}
+                    icon={option.icon}
+                  />
+                ))}
+              </SegmentedControl>
             </div>
             <div {...stylex.props(styles.divider)} />
             <div {...stylex.props(styles.group)}>
@@ -747,8 +743,8 @@ function ProfilePage() {
                   <IconButton
                     label="Kurangi rasio default"
                     size="sm"
-                    variant="surface"
-                    icon={<Minus size={16} weight="bold" />}
+                    variant="secondary"
+                    icon={<Minus size={ICON_SIZE.sm} weight="bold" />}
                     onClick={() => setRatio(settings.defaultRatio - 1)}
                   />
                   <span {...stylex.props(styles.ratioValue)}>
@@ -757,8 +753,8 @@ function ProfilePage() {
                   <IconButton
                     label="Tambah rasio default"
                     size="sm"
-                    variant="surface"
-                    icon={<Plus size={16} weight="bold" />}
+                    variant="secondary"
+                    icon={<Plus size={ICON_SIZE.sm} weight="bold" />}
                     onClick={() => setRatio(settings.defaultRatio + 1)}
                   />
                 </div>
@@ -769,27 +765,36 @@ function ProfilePage() {
 
         <section {...stylex.props(styles.section)}>
           <SectionHeader title="Timer & pengingat" subtitle="Atur isyarat saat menyeduh." />
-          <div {...stylex.props(styles.card)}>
+          <div {...stylex.props(styles.card, glass.panel)}>
             <div {...stylex.props(styles.switchRow)}>
               <Switch
                 label="Suara timer"
                 description="Bunyi saat langkah berganti dan seduhan selesai."
-                checked={settings.timerSound}
+                value={settings.timerSound}
                 onChange={(checked) => updateSettings({ timerSound: checked })}
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
               />
               <div {...stylex.props(styles.divider)} />
               <Switch
                 label="Getaran"
                 description="Getaran halus saat perpindahan langkah."
-                checked={settings.vibration}
+                value={settings.vibration}
                 onChange={(checked) => updateSettings({ vibration: checked })}
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
               />
               <div {...stylex.props(styles.divider)} />
               <Switch
                 label="Pengingat kafein"
                 description="Pengingat muncul saat Pekat Coffee terbuka."
-                checked={reminder.enabled}
+                value={reminder.enabled}
                 onChange={setReminder}
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
               />
               {reminder.enabled ? (
                 <label {...stylex.props(styles.timeRow)}>
@@ -815,14 +820,14 @@ function ProfilePage() {
 
         <section {...stylex.props(styles.section)}>
           <SectionHeader title="Data & aplikasi" subtitle="Kelola data akun dan preferensi sesi." />
-          <div {...stylex.props(styles.card)}>
+          <div {...stylex.props(styles.card, glass.panel)}>
             <button
               type="button"
               onClick={() => void navigate({ to: "/onboarding" })}
               {...stylex.props(styles.actionRow)}
             >
               <span {...stylex.props(styles.actionIcon)}>
-                <Compass size={19} />
+                <Compass size={ICON_SIZE.mdPlus} />
               </span>
               <span {...stylex.props(styles.actionCopy)}>
                 <span {...stylex.props(styles.actionTitle)}>Lihat pengenalan lagi</span>
@@ -830,7 +835,11 @@ function ProfilePage() {
                   Ulangi tur singkat Pekat Coffee.
                 </span>
               </span>
-              <CaretRight size={17} {...stylex.props(styles.actionChevron)} aria-hidden="true" />
+              <CaretRight
+                size={ICON_SIZE.smPlus}
+                {...stylex.props(styles.actionChevron)}
+                aria-hidden="true"
+              />
             </button>
             <div {...stylex.props(styles.divider)} />
             <button
@@ -839,7 +848,7 @@ function ProfilePage() {
               {...stylex.props(styles.actionRow)}
             >
               <span {...stylex.props(styles.actionIcon, styles.actionDangerIcon)}>
-                <ArrowCounterClockwise size={19} />
+                <ArrowCounterClockwise size={ICON_SIZE.mdPlus} />
               </span>
               <span {...stylex.props(styles.actionCopy)}>
                 <span {...stylex.props(styles.actionTitle, styles.actionDangerTitle)}>
@@ -849,7 +858,11 @@ function ProfilePage() {
                   Kembalikan resep, riwayat, dan pengaturan awal.
                 </span>
               </span>
-              <CaretRight size={17} {...stylex.props(styles.actionChevron)} aria-hidden="true" />
+              <CaretRight
+                size={ICON_SIZE.smPlus}
+                {...stylex.props(styles.actionChevron)}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </section>
@@ -865,123 +878,122 @@ function ProfilePage() {
       <AddMethodSheet open={addMethodOpen} onClose={() => setAddMethodOpen(false)} />
 
       <BottomSheet
-        open={addBeanOpen}
-        onClose={() => setAddBeanOpen(false)}
-        title="Tambah bean"
-        description="Simpan bean untuk dipakai di resep."
-        footer={
-          <div {...stylex.props(styles.sheetActions)}>
-            <div {...stylex.props(styles.sheetAction)}>
-              <Button fullWidth variant="secondary" onClick={() => setAddBeanOpen(false)}>
-                Batal
-              </Button>
-            </div>
-            <div {...stylex.props(styles.sheetAction)}>
-              <Button fullWidth loading={savingBean} onClick={() => void saveBean()}>
-                Simpan
-              </Button>
-            </div>
-          </div>
-        }
+        isOpen={addBeanOpen}
+        onOpenChange={(next) => {
+          if (!next) setAddBeanOpen(false);
+        }}
+        label="Tambah bean"
+        purpose="form"
       >
         <div {...stylex.props(styles.formStack)}>
-          <TextField
-            label="Nama bean"
-            placeholder="Contoh: Gayo Wine Process"
-            value={beanName}
-            onChange={(event) => setBeanName(event.target.value)}
+          <Heading level={2}>Tambah bean</Heading>
+          <p {...stylex.props(styles.resetBody)}>Simpan bean untuk dipakai di sesi seduh.</p>
+          <BeanForm
+            name={beanName}
+            onNameChange={setBeanName}
+            origin={beanOrigin}
+            onOriginChange={setBeanOrigin}
+            roast={beanRoast}
+            onRoastChange={setBeanRoast}
           />
-          <TextField
-            label="Asal (opsional)"
-            placeholder="Contoh: Aceh"
-            value={beanOrigin}
-            onChange={(event) => setBeanOrigin(event.target.value)}
-          />
-          <div {...stylex.props(styles.fieldGroup)}>
-            <span {...stylex.props(styles.fieldLabel)}>Tingkat sangrai</span>
-            <div {...stylex.props(styles.chipRow)}>
-              {ROAST_LEVELS.map((level) => (
-                <Chip
-                  key={level}
-                  size="sm"
-                  selected={beanRoast === level}
-                  onClick={() => setBeanRoast(level)}
-                >
-                  {level}
-                </Chip>
-              ))}
-            </div>
+        </div>
+        <div {...stylex.props(styles.sheetActions)}>
+          <div {...stylex.props(styles.sheetAction)}>
+            <Button
+              width="100%"
+              variant="secondary"
+              label="Batal"
+              onClick={() => setAddBeanOpen(false)}
+            />
+          </div>
+          <div {...stylex.props(styles.sheetAction)}>
+            <Button
+              variant="primary"
+              width="100%"
+              isLoading={savingBean}
+              label="Simpan"
+              onClick={() => void saveBean()}
+            />
           </div>
         </div>
       </BottomSheet>
 
       <BottomSheet
-        open={Boolean(methodToDelete)}
-        onClose={() => setMethodToDelete(null)}
-        title="Hapus metode?"
-        description="Metode akan hilang dari pilihan."
-        footer={
-          <div {...stylex.props(styles.sheetActions)}>
-            <div {...stylex.props(styles.sheetAction)}>
-              <Button fullWidth variant="secondary" onClick={() => setMethodToDelete(null)}>
-                Batal
-              </Button>
-            </div>
-            <div {...stylex.props(styles.sheetAction)}>
-              <Button fullWidth variant="destructive" onClick={confirmDeleteMethod}>
-                Hapus metode
-              </Button>
-            </div>
-          </div>
-        }
+        isOpen={Boolean(methodToDelete)}
+        onOpenChange={(next) => {
+          if (!next) setMethodToDelete(null);
+        }}
+        label="Hapus metode?"
       >
         <div {...stylex.props(styles.resetSummary)}>
+          <Heading level={2}>Hapus metode?</Heading>
           <span {...stylex.props(styles.resetTitle)}>{methodToDelete?.label}</span>
           <span {...stylex.props(styles.resetBody)}>
-            Metode ini tidak dipakai resep mana pun. Kamu bisa menambahkannya lagi kapan saja.
+            Metode akan hilang dari pilihan. Metode ini tidak dipakai resep mana pun. Kamu bisa
+            menambahkannya lagi kapan saja.
           </span>
+        </div>
+        <div {...stylex.props(styles.sheetActions)}>
+          <div {...stylex.props(styles.sheetAction)}>
+            <Button
+              width="100%"
+              variant="secondary"
+              label="Batal"
+              onClick={() => setMethodToDelete(null)}
+            />
+          </div>
+          <div {...stylex.props(styles.sheetAction)}>
+            <Button
+              width="100%"
+              variant="destructive"
+              label="Hapus metode"
+              onClick={confirmDeleteMethod}
+            />
+          </div>
         </div>
       </BottomSheet>
 
       <BottomSheet
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Reset semua data?"
-        description="Tindakan ini tidak bisa dibatalkan."
-        footer={
-          <div {...stylex.props(styles.sheetActions)}>
-            <div {...stylex.props(styles.sheetAction)}>
-              <Button fullWidth variant="secondary" onClick={() => setResetOpen(false)}>
-                Batal
-              </Button>
-            </div>
-            <div {...stylex.props(styles.sheetAction)}>
-              <Button
-                fullWidth
-                variant="destructive"
-                onClick={() => {
-                  setResetOpen(false);
-                  resetAllData();
-                  showToast("Semua data dikembalikan ke awal.", {
-                    variant: "warning",
-                  });
-                  void navigate({ to: "/onboarding", replace: true });
-                }}
-              >
-                Reset data
-              </Button>
-            </div>
-          </div>
-        }
+        isOpen={resetOpen}
+        onOpenChange={(next) => {
+          if (!next) setResetOpen(false);
+        }}
+        label="Reset semua data?"
       >
         <div {...stylex.props(styles.resetSummary)}>
+          <Heading level={2}>Reset semua data?</Heading>
           <span {...stylex.props(styles.resetTitle)}>
             {brews.length} seduhan dan {recipes.length} resep akan diganti.
           </span>
           <span {...stylex.props(styles.resetBody)}>
-            Resep bawaan, riwayat contoh, dan pengaturan pabrik akan dikembalikan. Data buatanmu
-            akan hilang dari perangkat ini.
+            Tindakan ini tidak bisa dibatalkan. Resep bawaan, riwayat contoh, dan pengaturan pabrik
+            akan dikembalikan. Data buatanmu akan hilang dari perangkat ini.
           </span>
+        </div>
+        <div {...stylex.props(styles.sheetActions)}>
+          <div {...stylex.props(styles.sheetAction)}>
+            <Button
+              width="100%"
+              variant="secondary"
+              label="Batal"
+              onClick={() => setResetOpen(false)}
+            />
+          </div>
+          <div {...stylex.props(styles.sheetAction)}>
+            <Button
+              width="100%"
+              variant="destructive"
+              label="Reset data"
+              onClick={() => {
+                setResetOpen(false);
+                resetAllData();
+                showToast("Semua data dikembalikan ke awal.", {
+                  variant: "warning",
+                });
+                void navigate({ to: "/onboarding", replace: true });
+              }}
+            />
+          </div>
         </div>
       </BottomSheet>
     </AppShell>

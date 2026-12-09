@@ -1,78 +1,82 @@
+/**
+ * Pekat Coffee tokens.
+ *
+ * Every design value comes from the Astryx `butter` theme; the semantic names
+ * below are the app's vocabulary. App-specific values (focus-mode palette,
+ * layout sizes, motion loop) stay local.
+ */
 import * as stylex from "@stylexjs/stylex";
 
-/**
- * Pekat Coffee design tokens.
- *
- * Semantic colors only. Brand = identity, accent = primary action/progress,
- * warning = caution. Components must never hard-code palette values.
- */
 export const colors = stylex.defineVars({
-  canvas: "#F6F4EC",
-  canvasMuted: "#EEECE0",
-  surface: "#FFFCF6",
-  surfaceRaised: "#FFFFFF",
-  surfaceMuted: "#F0EEE2",
-  textPrimary: "#2B2A20",
-  textSecondary: "#655E4E",
-  textMuted: "#6B6455",
-  textInverse: "#FFFDF7",
-  border: "#E1DBCB",
-  borderStrong: "#A68A64",
-  brand: "#582F0E",
-  brandHover: "#7F4F24",
-  brandSoft: "#E8EAD9",
-  onBrand: "#F8F5EC",
-  accent: "#936639",
-  accentHover: "#7F4F24",
-  accentSoft: "#EFE3D6",
-  onAccent: "#FFFFFF",
-  secondary: "#656D4A",
-  warning: "#8F6400",
-  warningSoft: "#FBEDD3",
-  danger: "#B6423A",
-  dangerSoft: "#FAE8E5",
-  focusRing: "#656D4A",
-  overlay: "rgba(35, 32, 24, 0.5)",
-  focusCanvas: "#1F241C",
-  focusSurface: "#2A2D24",
-  focusSurfaceRaised: "#333D29",
-  focusText: "#F6F4EC",
-  focusTextMuted: "#B6AD90",
-  focusBorder: "#414833",
-  focusTrack: "#252A20",
-  focusAccent: "#C2C5AA",
-  focusAccentHover: "#D9D8C8",
-  focusOnAccent: "#333D29",
-  focusWarning: "#F1C15C",
-  focusDanger: "#E58A80",
+  canvas: "var(--color-background-body)",
+  canvasMuted: "var(--color-background-muted)",
+  surface: "var(--color-background-surface)",
+  surfaceRaised: "var(--color-background-card)",
+  surfaceMuted: "var(--color-background-muted)",
+  glass: "var(--home-glass)",
+  glassStrong: "var(--home-glass-strong)",
+  textPrimary: "var(--color-text-primary)",
+  textSecondary: "var(--color-text-secondary)",
+  textMuted: "var(--color-text-secondary)",
+  textInverse: "var(--color-on-dark)",
+  border: "var(--color-border)",
+  borderStrong: "var(--color-border-emphasized)",
+  brand: "var(--color-accent)",
+  brandHover: "var(--color-accent)",
+  brandSoft: "var(--color-accent-muted)",
+  onBrand: "var(--color-on-accent)",
+  accent: "var(--color-accent)",
+  accentHover: "var(--color-accent)",
+  accentSoft: "var(--color-accent-muted)",
+  onAccent: "var(--color-on-accent)",
+  secondary: "var(--color-text-accent)",
+  warning: "var(--color-warning)",
+  warningSoft: "var(--color-warning-muted)",
+  danger: "var(--color-error)",
+  dangerSoft: "var(--color-error-muted)",
+  focusRing: "var(--focus-outline-color)",
+  overlay: "var(--color-overlay)",
+  // Focus mode now shares the app canvas; glass surfaces keep the timer legible.
+  focusCanvas: "var(--home-canvas)",
+  focusSurface: "var(--home-glass)",
+  focusSurfaceRaised: "var(--home-glass-strong)",
+  focusText: "var(--home-ink)",
+  focusTextMuted: "var(--home-muted)",
+  focusBorder: "var(--home-hairline)",
+  focusTrack: "var(--home-hairline)",
+  focusAccent: "var(--home-signal)",
+  focusAccentHover: "var(--home-signal-hover)",
+  focusOnAccent: "var(--home-on-signal)",
+  focusWarning: "var(--home-signal)",
+  focusDanger: "var(--color-error)",
 });
 
 export const fonts = stylex.defineVars({
-  ui: "'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, sans-serif",
-  display: "'Space Grotesk Variable', 'Space Grotesk', Inter, ui-sans-serif, system-ui, sans-serif",
+  ui: "var(--font-family-body)",
+  display: "var(--font-family-heading)",
 });
 
 export const fontSizes = stylex.defineVars({
-  caption: "11px",
-  label: "12px",
-  bodySm: "13px",
-  body: "15px",
-  bodyLg: "17px",
+  caption: "var(--font-size-sm)",
+  label: "var(--font-size-sm)",
+  bodySm: "var(--font-size-base)",
+  body: "var(--font-size-base)",
+  bodyLg: "var(--font-size-lg)",
   input: "16px",
-  titleSm: "20px",
-  title: "24px",
-  heading: "30px",
-  displaySm: "40px",
-  display: "56px",
+  titleSm: "var(--font-size-xl)",
+  title: "var(--font-size-2xl)",
+  heading: "var(--font-size-3xl)",
+  displaySm: "var(--font-size-4xl)",
+  display: "var(--font-size-5xl)",
   displayLg: "72px",
   timer: "80px",
 });
 
 export const fontWeights = stylex.defineVars({
-  regular: "400",
-  medium: "500",
-  semibold: "600",
-  bold: "700",
+  regular: "var(--font-weight-normal)",
+  medium: "var(--font-weight-medium)",
+  semibold: "var(--font-weight-semibold)",
+  bold: "var(--font-weight-bold)",
 });
 
 export const lineHeights = stylex.defineVars({
@@ -93,27 +97,27 @@ export const letterSpacings = stylex.defineVars({
 });
 
 export const space = stylex.defineVars({
-  none: "0px",
-  xxs: "2px",
-  xs: "4px",
-  sm: "8px",
-  md: "12px",
-  lg: "16px",
-  xl: "20px",
-  "2xl": "24px",
-  "3xl": "32px",
-  "4xl": "40px",
-  "5xl": "48px",
+  none: "var(--spacing-0)",
+  xxs: "var(--spacing-0-5)",
+  xs: "var(--spacing-1)",
+  sm: "var(--spacing-2)",
+  md: "var(--spacing-3)",
+  lg: "var(--spacing-4)",
+  xl: "var(--spacing-5)",
+  "2xl": "var(--spacing-6)",
+  "3xl": "var(--spacing-8)",
+  "4xl": "var(--spacing-10)",
+  "5xl": "var(--spacing-12)",
   "6xl": "64px",
   "7xl": "80px",
 });
 
 export const radius = stylex.defineVars({
-  sm: "12px",
-  md: "14px",
-  lg: "16px",
-  xl: "20px",
-  full: "9999px",
+  sm: "var(--radius-inner)",
+  md: "var(--radius-element)",
+  lg: "var(--radius-container)",
+  xl: "var(--radius-page)",
+  full: "var(--radius-full)",
 });
 
 export const sizes = stylex.defineVars({
@@ -139,11 +143,11 @@ export const sizes = stylex.defineVars({
 
 export const shadows = stylex.defineVars({
   none: "none",
-  xs: "0 1px 2px rgba(43, 42, 32, 0.06)",
-  sm: "0 4px 12px rgba(43, 42, 32, 0.07)",
-  md: "0 12px 32px rgba(43, 42, 32, 0.1)",
-  lg: "0 24px 48px rgba(43, 42, 32, 0.15)",
-  accent: "0 8px 24px rgba(88, 47, 14, 0.22)",
+  xs: "var(--shadow-low)",
+  sm: "var(--shadow-low)",
+  md: "var(--shadow-med)",
+  lg: "var(--shadow-high)",
+  accent: "var(--shadow-med)",
 });
 
 export const zIndex = stylex.defineVars({
@@ -152,41 +156,34 @@ export const zIndex = stylex.defineVars({
   nav: "30",
   overlay: "40",
   sheet: "50",
-  toast: "60",
+  toast: "10000",
+});
+
+/**
+ * Home-only palette for the Diagram Alur Seduh world (src/routes/index.tsx).
+ * `light-dark()` follows the same app color-scheme as the Astryx theme vars.
+ */
+export const homeColors = stylex.defineVars({
+  canvas: "var(--home-canvas)",
+  field: "var(--home-field)",
+  ink: "var(--home-ink)",
+  muted: "var(--home-muted)",
+  hairline: "var(--home-hairline)",
+  gridLine: "var(--home-grid-line)",
+  signal: "var(--home-signal)",
+  onSignal: "var(--home-on-signal)",
 });
 
 export const duration = stylex.defineVars({
-  instant: {
-    default: "80ms",
-    "@media (prefers-reduced-motion: reduce)": "0ms",
-  },
-  fast: {
-    default: "120ms",
-    "@media (prefers-reduced-motion: reduce)": "0ms",
-  },
-  base: {
-    default: "180ms",
-    "@media (prefers-reduced-motion: reduce)": "0ms",
-  },
-  slow: {
-    default: "280ms",
-    "@media (prefers-reduced-motion: reduce)": "0ms",
-  },
-  progress: {
-    default: "900ms",
-    "@media (prefers-reduced-motion: reduce)": "0ms",
-  },
+  instant: "var(--duration-fast-min)",
+  fast: "var(--duration-fast)",
+  base: "var(--duration-fast-max)",
+  slow: "var(--duration-medium)",
+  progress: "900ms",
 });
 
 export const easing = stylex.defineVars({
-  standard: "cubic-bezier(0.2, 0, 0, 1)",
-  emphasized: "cubic-bezier(0.3, 0, 0, 1)",
+  standard: "var(--ease-standard)",
+  emphasized: "var(--ease-entrance)",
   linear: "linear",
 });
-
-export const MEDIA = {
-  sm: "@media (min-width: 640px)",
-  md: "@media (min-width: 768px)",
-  lg: "@media (min-width: 1024px)",
-  motion: "@media (prefers-reduced-motion: reduce)",
-} as const;

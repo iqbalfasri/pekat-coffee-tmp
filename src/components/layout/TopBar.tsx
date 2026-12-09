@@ -1,9 +1,11 @@
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { IconButton } from "#/components/ui/IconButton";
+import { ICON_SIZE } from "#/lib/constant";
+import { glass } from "#/styles/glass.stylex";
 import {
   colors,
   fonts,
@@ -62,27 +64,20 @@ const styles = stylex.create({
     gap: space.xs,
     minWidth: 0,
   },
-  eyebrow: {
-    fontFamily: fonts.ui,
-    fontSize: fontSizes.caption,
-    fontWeight: fontWeights.semibold,
-    letterSpacing: letterSpacings.overline,
-    textTransform: "uppercase",
-    color: colors.brand,
-  },
   heading: {
-    fontFamily: fonts.ui,
+    fontFamily: fonts.display,
     fontSize: fontSizes.heading,
     fontWeight: fontWeights.semibold,
     lineHeight: lineHeights.heading,
     letterSpacing: letterSpacings.heading,
     color: colors.textPrimary,
   },
-  subtitle: {
+  metaLine: {
     fontFamily: fonts.ui,
     fontSize: fontSizes.bodySm,
     lineHeight: lineHeights.body,
     color: colors.textMuted,
+    fontVariantNumeric: "tabular-nums",
   },
   action: {
     flexShrink: 0,
@@ -100,11 +95,11 @@ export function BackHeader({ backTo = "/", onBack, title, action }: BackHeaderPr
   const navigate = useNavigate();
 
   return (
-    <header {...stylex.props(styles.topBar)}>
+    <header {...stylex.props(styles.topBar, glass.strong)}>
       <IconButton
         label="Kembali"
-        variant="surface"
-        icon={<ArrowLeft size={20} />}
+        variant="secondary"
+        icon={<ArrowLeft size={ICON_SIZE.lg} />}
         onClick={() => {
           if (onBack) {
             onBack();
@@ -131,9 +126,12 @@ export function PageHeader({ title, subtitle, eyebrow, action }: PageHeaderProps
     <header {...stylex.props(styles.header)}>
       <div {...stylex.props(styles.headerRow)}>
         <div {...stylex.props(styles.headerCopy)}>
-          {eyebrow ? <span {...stylex.props(styles.eyebrow)}>{eyebrow}</span> : null}
           <h1 {...stylex.props(styles.heading)}>{title}</h1>
-          {subtitle ? <p {...stylex.props(styles.subtitle)}>{subtitle}</p> : null}
+          {eyebrow || subtitle ? (
+            <p {...stylex.props(styles.metaLine)}>
+              {[eyebrow, subtitle].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
         </div>
         {action ? <div {...stylex.props(styles.action)}>{action}</div> : null}
       </div>

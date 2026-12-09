@@ -1,5 +1,6 @@
 // Bawaan memakai id di data/methods; pengguna bisa menambah id kustom saat runtime.
-export type BrewMethodId = string;
+export type BuiltinMethodId = "v60" | "aeropress" | "french-press" | "moka-pot" | "cold-brew";
+export type BrewMethodId = BuiltinMethodId | (string & {});
 
 export type RoastLevel = "Light" | "Medium-Light" | "Medium" | "Medium-Dark" | "Dark";
 
