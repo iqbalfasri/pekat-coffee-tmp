@@ -399,7 +399,7 @@ function HomePage() {
 
         <div {...stylex.props(styles.content)}>
           {heroRecipe ? (
-            <section {...stylex.props(styles.hero)} aria-label="Seduhan berikutnya">
+            <section {...stylex.props(styles.hero, glass.panel)} aria-label="Seduhan berikutnya">
               <h2 {...stylex.props(styles.heroName)}>{heroRecipe.name}</h2>
               {heroMethod ? <p {...stylex.props(styles.heroMeta)}>{heroMethod.label}</p> : null}
 
@@ -453,7 +453,7 @@ function HomePage() {
               </div>
             </section>
           ) : (
-            <section {...stylex.props(styles.hero)} aria-label="Mulai seduh pertama">
+            <section {...stylex.props(styles.hero, glass.panel)} aria-label="Mulai seduh pertama">
               <h2 {...stylex.props(styles.heroName)}>Belum ada resep</h2>
               <p {...stylex.props(styles.heroMeta)}>
                 Buat resep pertamamu — timer Pekat akan memandu tiap tahap sampai selesai.
