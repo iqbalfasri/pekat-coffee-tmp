@@ -353,7 +353,6 @@ function RecipeDetailPage() {
       search: {
         dose: sessionDoseG,
         ratio: recipe.ratio,
-        autostart: 1,
         beanId: selectedBean?.id,
         bean: selectedBean?.name,
       },

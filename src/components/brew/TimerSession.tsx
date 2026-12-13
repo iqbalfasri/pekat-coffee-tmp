@@ -17,6 +17,7 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { MethodIcon } from "#/components/brand/MethodIcon";
+import { BrewReady } from "#/components/brew/BrewReady";
 import { TimerRing } from "#/components/brew/TimerRing";
 import { AppShell } from "#/components/layout/AppShell";
 import { resolveMethod } from "#/data/methods";
@@ -503,12 +504,6 @@ export function TimerSession({ recipe }: { recipe: Recipe }) {
   });
 
   useEffect(() => {
-    if (search.autostart === 1 && timer.status === "ready") {
-      timer.start();
-    }
-  }, [search.autostart, timer]);
-
-  useEffect(() => {
     if (timer.status !== "finished") {
       finishToastShown.current = false;
       return;
@@ -546,7 +541,6 @@ export function TimerSession({ recipe }: { recipe: Recipe }) {
         dose: activeRecipe.coffeeG,
         ratio: activeRecipe.ratio,
         elapsed: Math.round(timer.elapsedSec || timer.totalSec),
-        autostart: undefined,
         beanId: search.beanId,
         bean: search.bean,
       },
@@ -563,6 +557,22 @@ export function TimerSession({ recipe }: { recipe: Recipe }) {
     if (!settings.vibration) vibrate(45);
     updateSettings({ vibration: !settings.vibration });
   };
+
+  if (timer.status === "ready") {
+    return (
+      <BrewReady
+        recipe={activeRecipe}
+        methodLabel={method.label}
+        bean={search.bean}
+        unit={settings.unit}
+        onStart={() => {
+          primeAudio();
+          timer.start();
+        }}
+        onBack={closeTimer}
+      />
+    );
+  }
 
   return (
     <AppShell nav={false} tone="focus">
@@ -754,7 +764,6 @@ export function TimerSession({ recipe }: { recipe: Recipe }) {
             <button
               type="button"
               aria-label="Lewati langkah"
-              disabled={timer.status === "ready"}
               onClick={timer.skip}
               {...stylex.props(styles.control)}
             >
@@ -766,13 +775,7 @@ export function TimerSession({ recipe }: { recipe: Recipe }) {
 
             <button
               type="button"
-              aria-label={
-                timer.status === "running"
-                  ? "Jeda timer"
-                  : timer.status === "paused"
-                    ? "Lanjutkan timer"
-                    : "Mulai timer"
-              }
+              aria-label={timer.status === "running" ? "Jeda timer" : "Lanjutkan timer"}
               onClick={() => {
                 primeAudio();
                 timer.toggle();
@@ -787,11 +790,7 @@ export function TimerSession({ recipe }: { recipe: Recipe }) {
                 )}
               </span>
               <span {...stylex.props(styles.controlLabel, styles.primaryLabel)}>
-                {timer.status === "running"
-                  ? "Jeda"
-                  : timer.status === "paused"
-                    ? "Lanjut"
-                    : "Mulai"}
+                {timer.status === "running" ? "Jeda" : "Lanjut"}
               </span>
             </button>
 

@@ -29,6 +29,11 @@ const MODE_OPTIONS = [
 ];
 
 const styles = stylex.create({
+  sheet: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.lg,
+  },
   stack: {
     display: "flex",
     flexDirection: "column",
@@ -356,43 +361,46 @@ export function AuthFlow({ onClose }: AuthFlowProps) {
             ? "Buat akun"
             : "Masuk ke Pekat Coffee"
       }
-      purpose="form"
+      purpose="info"
+      height="hug"
     >
-      <Heading level={2}>
-        {step === "otp"
-          ? "Masukkan kode verifikasi"
-          : mode === "daftar"
-            ? "Buat akun"
-            : "Masuk ke Pekat Coffee"}
-      </Heading>
-      {step === "otp" ? null : (
-        <p {...stylex.props(styles.hint)}>
-          {mode === "daftar"
-            ? "Kami kirim kode 6 digit ke email untuk membuat akunmu."
-            : "Kami kirim kode 6 digit ke email untuk masuk."}
-        </p>
-      )}
-      {step === "email" ? emailStep : otpStep}
-      {step === "email" ? (
-        <Button
-          variant="primary"
-          width="100%"
-          size="lg"
-          isLoading={busy}
-          label="Kirim kode verifikasi"
-          onClick={() => void sendCode()}
-        />
-      ) : (
-        <Button
-          variant="primary"
-          width="100%"
-          size="lg"
-          isLoading={busy}
-          isDisabled={otp.length !== OTP_LENGTH}
-          label="Verifikasi & masuk"
-          onClick={() => void verify()}
-        />
-      )}
+      <div {...stylex.props(styles.sheet)}>
+        <Heading level={2}>
+          {step === "otp"
+            ? "Masukkan kode verifikasi"
+            : mode === "daftar"
+              ? "Buat akun"
+              : "Masuk ke Pekat Coffee"}
+        </Heading>
+        {step === "otp" ? null : (
+          <p {...stylex.props(styles.hint)}>
+            {mode === "daftar"
+              ? "Kami kirim kode 6 digit ke email untuk membuat akunmu."
+              : "Kami kirim kode 6 digit ke email untuk masuk."}
+          </p>
+        )}
+        {step === "email" ? emailStep : otpStep}
+        {step === "email" ? (
+          <Button
+            variant="primary"
+            width="100%"
+            size="lg"
+            isLoading={busy}
+            label="Kirim kode verifikasi"
+            onClick={() => void sendCode()}
+          />
+        ) : (
+          <Button
+            variant="primary"
+            width="100%"
+            size="lg"
+            isLoading={busy}
+            isDisabled={otp.length !== OTP_LENGTH}
+            label="Verifikasi & masuk"
+            onClick={() => void verify()}
+          />
+        )}
+      </div>
     </BottomSheet>
   );
 }

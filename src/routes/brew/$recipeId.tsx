@@ -18,7 +18,6 @@ export const Route = createFileRoute("/brew/$recipeId")({
     return {
       dose: Number.isFinite(dose) && dose > 0 ? dose : undefined,
       ratio: Number.isFinite(ratio) && ratio > 0 ? ratio : undefined,
-      autostart: search.autostart === 1 || search.autostart === "1" ? 1 : undefined,
       beanId: typeof search.beanId === "string" && search.beanId ? search.beanId : undefined,
       bean: typeof search.bean === "string" && search.bean ? search.bean : undefined,
     };
