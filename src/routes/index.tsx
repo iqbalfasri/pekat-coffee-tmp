@@ -427,7 +427,6 @@ function HomePage() {
                 search={{
                   dose: heroRecipe.coffeeG,
                   ratio: heroRecipe.ratio,
-                  autostart: 1,
                   beanId: heroRecipe.beanId ?? undefined,
                   bean: heroRecipe.bean,
                 }}

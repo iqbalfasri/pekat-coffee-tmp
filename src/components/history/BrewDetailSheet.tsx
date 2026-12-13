@@ -353,7 +353,6 @@ export function BrewDetailSheet({ brew, onClose }: { brew: BrewLog | null; onClo
                 search: {
                   dose: brew.coffeeG,
                   ratio: brew.ratio,
-                  autostart: 1,
                   beanId: undefined,
                   bean: brew.bean || undefined,
                 },
